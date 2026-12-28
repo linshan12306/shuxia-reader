@@ -1,5 +1,4 @@
 build/
-*.apk
 *.idsig
 *.jks
 .DS_Store
