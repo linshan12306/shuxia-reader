@@ -118,3 +118,14 @@ python3 tools/test_blank_page.py      # 空白页回归
 - **发现页首屏不是靠 `App.go('explore')` 触发**，要点底部 `[data-tab=explore]`，`tabGo` 里才调 `loadExplore(true)`。
 - **debug 用的假书源必须带 `Access-Control-Allow-Origin: *`**，否则跨端口 fetch 失败（`dev_server.py` 同源，没这个问题）。
 - **阅读器分页依赖真实排版**：改分页相关代码后要在 3 种字号 × 2 种视口下各看一眼，`test_blank_page.py` 已经覆盖。
+
+## 分支约定
+
+| 分支 | 用途 | 说明 |
+|---|---|---|
+| `main` | 稳定版 | 只收经过验证、可打包的代码；每次发版打 `vX.Y` 标签，APK 挂在对应 GitHub Release，**不提交进源码树** |
+| `develop` | 开发主线 | 日常改动先合到这里，验证通过后再合回 `main` |
+| `feature/*` | 功能分支 | 从 `develop` 切出，例如 `feature/bookshelf-group`；完成后合回 `develop` 并删除 |
+| `fix/*` | 修 bug | 从 `develop` 或 `main` 切出，修完合回对应分支 |
+
+发版流程：`feature/*` → `develop` 验证 → 合入 `main` → `git tag vX.Y` → 用 `build.sh` 出包 → `gh release create vX.Y ./书匣-vX.Y.apk`。构建产物（`build/`、`*.apk`、`*.jks`）均不入库。
