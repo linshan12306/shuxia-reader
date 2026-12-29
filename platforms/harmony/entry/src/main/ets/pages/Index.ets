@@ -9,7 +9,8 @@ struct Index {
   bridge: NativeBridge = new NativeBridge();
 
   aboutToAppear(): void {
-    this.bridge.init(getContext(this) as common.UIAbilityContext, this.getUIContext(), this.controller);
+    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    this.bridge.init(ctx, this.getUIContext(), this.controller);
   }
 
   build() {

@@ -6,7 +6,11 @@ const TAG = 'Shuxia';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+    try {
+      this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'setColorMode failed');
+    }
     hilog.info(0x0000, TAG, 'onCreate');
   }
 
