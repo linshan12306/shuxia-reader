@@ -1,0 +1,299 @@
+/* 书匣 - 书源适配层：搜索 / 详情 / 目录 / 正文 */
+var Source = (function () {
+
+  function fixUrl(u) {
+    return String(u || '').replace(/[^\x00-\x7F]/g, function (c) {
+      try { return encodeURIComponent(c); } catch (e) { return c; }
+    });
+  }
+
+  function rootOf(src) {
+    try { return new URL(src.bookSourceUrl).origin; } catch (e) { return ''; }
+  }
+
+  function bookStub(src, b) {
+    b = b || {};
+    return {
+      origin: rootOf(src),
+      bookUrl: b.bookUrl || '',
+      name: b.title || '',
+      author: b.author || ''
+    };
+  }
+
+  function parseOpt(raw) {
+    var i = raw.lastIndexOf(',{');
+    if (i > 0) {
+      try {
+        var opt = new Function('return (' + raw.slice(i + 1) + ')')();
+        return { url: raw.slice(0, i), opt: opt || null };
+      } catch (e) { }
+    }
+    return { url: raw, opt: null };
+  }
+
+  function ruleOf(src, group, field) {
+    var g = src[group];
+    return g ? (g[field] || '') : '';
+  }
+
+  async function search(src, key, page) {
+    page = page || 1;
+    var ps = parseOpt(String(src.searchUrl || ''));
+    if (!ps.url) return [];
+    var ctx = { key: key, page: page, source: src, baseUrl: src.bookSourceUrl || '', book: bookStub(src) };
+    var u = Engine.render(ps.url, ctx);
+    u = Engine.abs(fixUrl(u), src.bookSourceUrl || u);
+
+    var opt = { headers: Object.assign({}, src.headers || {}) };
+    if (ps.opt) {
+      if (ps.opt.method) opt.method = String(ps.opt.method).toUpperCase();
+      if (ps.opt.body) {
+        var body = String(ps.opt.body)
+          .replace(/\{\{key\}\}/g, encodeURIComponent(key))
+          .replace(/\{\{page\}\}/g, page);
+        opt.body = Engine.render(body, ctx);
+      }
+      if (ps.opt.headers) Object.assign(opt.headers, ps.opt.headers);
+    }
+
+    var res = await Engine.http(u, opt);
+    if (!res.ok || !res.body) return [];
+    var doc = Engine.parse(res.body);
+    var ctx2 = { key: key, page: page, source: src, baseUrl: res.url || u, doc: doc, book: ctx.book };
+    if (/^\s*[\[{]/.test(res.body)) ctx2.json = res.body;
+
+    var listRule = ruleOf(src, 'ruleSearch', 'bookList');
+    var nodes = listRule ? Engine.items(listRule, doc, ctx2) : [];
+    if (!nodes.length) return [];
+
+    var out = [];
+    nodes.forEach(function (n) {
+      var c = { key: key, doc: doc, baseUrl: ctx2.baseUrl, source: src, book: ctx.book };
+      if (typeof n === 'string' && /^[\[{"]/.test(n)) c.json = n;
+      var name = Engine.first(src.ruleSearch.name, n, c);
+      if (!name || name.length > 60) return;
+      var bookUrl = Engine.first(src.ruleSearch.bookUrl, n, c);
+      var kind = Engine.first(src.ruleSearch.kind, n, c);
+      var words = Engine.first(src.ruleSearch.wordCount, n, c);
+      out.push({
+        title: name,
+        author: Engine.first(src.ruleSearch.author, n, c).replace(/^作者[:：]\s*/, ''),
+        kind: kind,
+        words: words,
+        status: Engine.first(src.ruleSearch.status, n, c),
+        lastChapter: Engine.first(src.ruleSearch.lastChapter, n, c),
+        intro: Engine.first(src.ruleSearch.intro, n, c),
+        cover: Engine.abs(Engine.first(src.ruleSearch.coverUrl, n, c), ctx2.baseUrl),
+        bookUrl: Engine.abs(bookUrl, ctx2.baseUrl),
+        sourceId: src.id,
+        sourceName: src.bookSourceName
+      });
+    });
+    return out;
+  }
+
+  async function info(src, book) {
+    var hdr = { headers: src.headers || {} };
+    var u = book.bookUrl;
+    var res = await Engine.http(u, hdr);
+    if (!res.ok) throw new Error('详情页 HTTP ' + res.status + (res.status ? '' : '（网络不可达）'));
+    var doc = Engine.parse(res.body);
+    var json = /^\s*[\[{]/.test(res.body) ? res.body : null;
+    var base = res.url || u;
+    var ctx = { doc: doc, baseUrl: base, source: src, book: bookStub(src, book), json: json };
+
+    // 书籍自身信息先算好（避免被目录响应覆盖）
+    var bookDoc = doc, bookJson = json, bookBase = base;
+    var bookCtx = { doc: bookDoc, baseUrl: bookBase, source: src, book: bookStub(src, book), json: bookJson };
+
+    // 目录可能是独立页面/接口
+    var tocRule = ruleOf(src, 'ruleBookInfo', 'tocUrl');
+    if (tocRule) {
+      var tocUrl = Engine.abs(Engine.render(tocRule, ctx) || '', base);
+      if (tocUrl && tocUrl !== base) {
+        var r2 = await Engine.http(tocUrl, hdr);
+        if (r2.ok && r2.body) {
+          res = r2;
+          doc = Engine.parse(r2.body);
+          json = /^\s*[\[{]/.test(r2.body) ? r2.body : null;
+          base = r2.url || tocUrl;
+        }
+      }
+    }
+    ctx = bookCtx;
+    if (book && typeof book === 'object' && bookJson) { try { book.__json = bookJson; } catch (e) {} }
+    return {
+      doc: doc,
+      url: base,
+      json: json,
+      title: Engine.first(ruleOf(src, 'ruleBookInfo', 'name'), doc, ctx),
+      author: Engine.first(ruleOf(src, 'ruleBookInfo', 'author'), doc, ctx).replace(/^作者[:：]\s*/, ''),
+      intro: Engine.textOf(ruleOf(src, 'ruleBookInfo', 'intro'), doc, ctx),
+      cover: Engine.abs(Engine.first(ruleOf(src, 'ruleBookInfo', 'coverUrl'), doc, ctx), base),
+      lastChapter: Engine.first(ruleOf(src, 'ruleBookInfo', 'lastChapter'), doc, ctx)
+    };
+  }
+
+  async function toc(src, bookUrl, book) {
+    // 目录可能是独立接口：优先用 ruleBookInfo.tocUrl（可用详情 JSON 渲染）
+    var target = bookUrl;
+    var tocRule = ruleOf(src, 'ruleBookInfo', 'tocUrl');
+    if (tocRule) {
+      var cj = (book && book.__json) || null;
+      var rc = { doc: null, baseUrl: bookUrl, source: src, book: bookStub(src, book), json: cj, json2: cj };
+      var tu = Engine.render(tocRule, rc);
+      if (tu) target = Engine.abs(tu, bookUrl);
+    }
+    var res = await Engine.http(target, { headers: src.headers || {} });
+    if (!res.ok) throw new Error('目录 HTTP ' + res.status);
+    var doc = Engine.parse(res.body);
+    var baseUrl = res.url || target;
+    var c0 = { doc: doc, baseUrl: baseUrl, source: src, book: bookStub(src, book), json2: (book && book.__json) || null };
+    if (/^\s*[\[{]/.test(res.body)) c0.json = res.body;
+
+    var nodes = Engine.items(src.ruleToc.chapterList, doc, c0);
+    if (!nodes.length) throw new Error('目录为空（规则可能失效）');
+
+    var chapters = [];
+    nodes.forEach(function (n) {
+      var c = { doc: doc, baseUrl: baseUrl, source: src, book: c0.book, json2: c0.json2 || c0.json };
+      if (typeof n === 'string' && /^[\[{"]/.test(n)) c.json = n;
+      var name = Engine.first(src.ruleToc.chapterName, n, c);
+      var url = Engine.first(src.ruleToc.chapterUrl, n, c);
+      if (!name || !url) return;
+      chapters.push({ t: name.replace(/\s+/g, ' ').trim(), u: Engine.abs(url, baseUrl) });
+    });
+
+    var seen = {}, list = [];
+    chapters.forEach(function (ch) {
+      var k = ch.t + '|' + ch.u;
+      if (seen[k]) return;
+      seen[k] = 1;
+      list.push(ch);
+    });
+
+    // 倒序探测：前 40 章里「第N章」数字整体递减则翻转
+    if (list.length > 6) {
+      var nums = list.slice(0, 40).map(function (ch) {
+        var m = ch.t.match(/第\s*([0-9]{1,6})\s*[章节回]/);
+        return m ? +m[1] : null;
+      }).filter(function (x) { return x != null; });
+      if (nums.length > 5) {
+        var dec = 0;
+        for (var i = 1; i < nums.length; i++) if (nums[i] < nums[i - 1]) dec++;
+        if (dec / (nums.length - 1) > 0.7) list = list.reverse();
+      }
+    }
+    return list;
+  }
+
+  async function content(src, chapUrl, book) {
+    var res = await Engine.http(chapUrl, { headers: src.headers || {} });
+    if (!res.ok) throw new Error('正文 HTTP ' + res.status);
+    var doc = Engine.parse(res.body);
+    var c = { doc: doc, baseUrl: res.url || chapUrl, source: src, book: bookStub(src, book) };
+    if (/^\s*[\[{]/.test(res.body)) c.json = res.body;
+    var t = Engine.textOf(src.ruleContent.content, doc, c);
+    t = clean(t);
+    if (t.length < 30) throw new Error('正文为空');
+    return t;
+  }
+
+  function clean(t) {
+    if (!t) return '';
+    return String(t)
+      .replace(/[\u3000\u00a0]/g, ' ')
+      .replace(/(请记住|记住)(本书|本站)[^\n]*/g, '')
+      .replace(/本章未完[^\n]*/g, '')
+      .replace(/（本章完）/g, '')
+      .replace(/[ \t]+$/gm, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  /* ================= 发现页（分类 / 推荐） ================= */
+
+  // exploreUrl 支持：文本「名称::URL」(换行或 && 分隔) 或 JSON 数组 [{name,url}]
+  function exploreEntries(src) {
+    var raw = src && src.exploreUrl;
+    if (!raw) return [];
+    raw = String(raw).trim();
+    if (raw.charAt(0) === '[' || raw.charAt(0) === '{') {
+      try {
+        var j = JSON.parse(raw);
+        if (!Array.isArray(j)) j = j.data || j.list || j.items || [];
+        if (Array.isArray(j)) {
+          var arr = [];
+          j.forEach(function (x) {
+            if (!x) return;
+            if (typeof x === 'string') {          // ["推荐::/x", ...] 这种写法
+              var k = x.indexOf('::');
+              if (k > 0) arr.push({ name: x.slice(0, k).trim(), url: x.slice(k + 2).trim() });
+              return;
+            }
+            var u = x.url || x.href || x.value;
+            if (!u) return;
+            arr.push({ name: String(x.name || x.title || x.label || '推荐').trim(), url: String(u).trim() });
+          });
+          return arr;
+        }
+      } catch (e) { }
+    }
+    var out = [];
+    raw.split(/&&|\n|\r\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      var i = line.indexOf('::');
+      if (i <= 0) return;
+      out.push({ name: line.slice(0, i).trim(), url: line.slice(i + 2).trim() });
+    });
+    return out;
+  }
+
+  async function explore(src, url, page) {
+    page = page || 1;
+    var ctx = { page: page, key: '', source: src, baseUrl: src.bookSourceUrl || '', book: bookStub(src) };
+    var u = Engine.render(url, ctx);
+    u = Engine.abs(fixUrl(u), src.bookSourceUrl || u);
+    var res = await Engine.http(u, { headers: src.headers || {} });
+    if (!res.ok || !res.body) throw new Error('发现页 HTTP ' + res.status);
+
+    var doc = Engine.parse(res.body);
+    var ctx2 = { key: '', page: page, source: src, baseUrl: res.url || u, doc: doc, book: ctx.book };
+    if (/^\s*[\[{]/.test(res.body)) ctx2.json = res.body;
+
+    var R = src.ruleExplore && src.ruleExplore.bookList ? src.ruleExplore : Object.assign({}, src.ruleSearch, src.ruleExplore || {});
+    var listRule = R.bookList;
+    if (!listRule) return [];
+    var nodes = Engine.items(listRule, doc, ctx2);
+    if (!nodes.length) return [];
+
+    var out = [];
+    nodes.forEach(function (n) {
+      var c = { key: '', doc: doc, baseUrl: ctx2.baseUrl, source: src, book: ctx.book };
+      if (typeof n === 'string' && /^[\[{"]/.test(n)) c.json = n;
+      var name = Engine.first(R.name, n, c);
+      if (!name || name.length > 60) return;
+      var bookUrl = Engine.first(R.bookUrl, n, c);
+      if (!bookUrl) return;
+      out.push({
+        title: name,
+        author: Engine.first(R.author, n, c).replace(/^作者[:：]\s*/, ''),
+        kind: Engine.first(R.kind, n, c),
+        words: Engine.first(R.wordCount, n, c),
+        status: Engine.first(R.status, n, c),
+        lastChapter: Engine.first(R.lastChapter, n, c),
+        intro: Engine.first(R.intro, n, c),
+        cover: Engine.abs(Engine.first(R.coverUrl, n, c), ctx2.baseUrl),
+        bookUrl: Engine.abs(bookUrl, ctx2.baseUrl),
+        sourceId: src.id,
+        sourceName: src.bookSourceName
+      });
+    });
+    return out;
+  }
+
+  return { search: search, info: info, toc: toc, content: content, clean: clean,
+    explore: explore, exploreEntries: exploreEntries };
+})();
