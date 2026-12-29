@@ -970,3 +970,19 @@ button { margin: 0; box-sizing: border-box; }
 .src-pick .sp-row .r { font-size: 14px; color: var(--m-primary); width: 18px; text-align: right; }
 .src-pick .sp-row.on { background: var(--m-surface2); }
 .src-pick .sp-row.on .t b { color: var(--m-primary); }
+
+/* ---- v3.13 书源：是否有发现规则的标注 ---- */
+.src-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  background: #ece9e2;
+  color: #8a847a;
+  vertical-align: 1px;
+}
+.src-tag.ok { background: rgba(47, 107, 91, .12); color: var(--m-primary); }
+.src-tag.warn { background: rgba(192, 73, 43, .12); color: #c0492b; }

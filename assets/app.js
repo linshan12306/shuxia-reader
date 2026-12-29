@@ -640,10 +640,13 @@ var App = (function () {
     var list = Store.sources();
     var rows = list.map(function (s) {
       var on = s.enabled !== false;
+      var nEx = Source.exploreEntries(s).length;          // 有分类条目才算「能用发现页」
+      var tag = nEx ? '<i class="src-tag ok">发现 ' + nEx + '</i>'
+        : (s.exploreUrl ? '<i class="src-tag warn">发现规则解析不出</i>' : '<i class="src-tag">仅搜索</i>');
       return '<div class="tile" data-id="' + s.id + '">' +
         '<div class="ico">书</div>' +
         '<div class="t"><b>' + esc(s.bookSourceName || '未命名') + '</b>' +
-        '<small>' + esc(s.bookSourceGroup || s.bookSourceUrl || '') + '</small></div>' +
+        '<small>' + tag + esc(s.bookSourceGroup || s.bookSourceUrl || '') + '</small></div>' +
         '<div class="sw' + (on ? ' on' : '') + '" data-toggle="' + s.id + '"></div></div>';
     }).join('');
 
@@ -681,7 +684,7 @@ var App = (function () {
       '<div class="tile"><div class="ico">📚</div>' +
       '<div class="t"><b>书架</b><small>共 ' + cnt + ' 本 · 书源 ' + sc + ' 个</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.12 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.13 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -884,7 +887,7 @@ var App = (function () {
           } else if (a === 'about') {
             openMask('<div class="sheet"><header>关于书匣<span class="spacer"></span>' +
               '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-              '<div class="hint" style="padding:0 4px 10px">版本 3.12<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
+              '<div class="hint" style="padding:0 4px 10px">版本 3.13<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
               '书籍、进度、书源全部只存在本机。<br><br>' +
               '本应用仅用于阅读你有权访问的内容，请勿用于侵犯版权。</div></div></div>');
           }
@@ -1898,11 +1901,35 @@ var App = (function () {
     if (ex.srcId && !srcs.some(function (s) { return s.id === ex.srcId; })) ex.srcId = '';
 
     if (!srcs.length) {
+      var allSrc = Store.sources();
+      var onSrc = allSrc.filter(function (s) { return s.enabled !== false; });
+      var hasRule = onSrc.filter(function (s) { return s.exploreUrl && String(s.exploreUrl).trim(); });
+      var head, body;
+      if (!allSrc.length) {
+        head = '发现页需要带「发现规则」的书源';
+        body = '当前还没有书源。导入书源后，带 exploreUrl（发现规则）的源会在这里出现推荐与分类。';
+      } else if (!onSrc.length) {
+        head = '所有书源都被关掉了';
+        body = '发现页只用已启用的书源。去书源管理把要用的源打开，再回来。';
+      } else if (!hasRule.length) {
+        head = '这 ' + onSrc.length + ' 个书源只有搜索规则';
+        body = '发现规则（exploreUrl）是单独的，没有它的源只能在「搜索」里按书名搜，不会出现在发现页。' +
+          '换一个带发现规则的书源即可；已导入的源不用删。';
+        // 既没发现规则，就干脆给出搜索入口，别让这一页是死胡同
+        body += '<div style="margin-top:6px;font-size:12px;color:var(--m-sub)">' +
+          onSrc.slice(0, 4).map(function (s) { return esc(s.bookSourceName || '未命名'); }).join(' · ') +
+          (onSrc.length > 4 ? ' 等' : '') + '</div>';
+      } else {
+        head = '有 ' + hasRule.length + ' 个源写了发现规则，但解析不出分类';
+        body = 'exploreUrl 的格式应是「分类名::地址」多行（或用 && 分隔），或者 JSON 数组 [{"name":"..","url":".."}]。检查书源里的 exploreUrl。';
+      }
       return '<div class="screen has-tab">' +
-        '<header class="appbar"><h1>发现</h1></header>' +
-        '<div class="scroll"><div class="empty"><div class="big">🧭</div>发现页需要带「发现规则」的书源<br>' +
-        '<span class="hint">当前没有可用的发现源。导入带 exploreUrl 的书源后，这里会出现推荐与分类。</span>' +
-        '<div><span class="act" id="exGoSrc">去书源管理</span></div></div></div></div>';
+        '<header class="appbar"><h1>发现</h1><span class="spacer"></span>' +
+        '<button class="ibtn txt" id="exGoSrc3">书源</button></header>' +
+        '<div class="scroll"><div class="empty"><div class="big">🧭</div>' + head + '<br>' +
+        '<span class="hint">' + body + '</span>' +
+        '<div><span class="act" id="exGoSrc">去书源管理</span>' +
+        '<span class="act" id="exGoSearch">去搜索</span></div></div></div></div>';
     }
 
     var srcChips = '<div class="chips-bar" id="exSrcBar"><span class="fc' + (!ex.srcId ? ' on' : '') + '" data-src="">全部源</span>' +
@@ -1954,7 +1981,9 @@ var App = (function () {
 
   /* 渲染身份：分类/筛选/书源或重置批次变了才整体重建，否则只追加新卡片（封面不重新加载，不闪） */
   function exRenderKey() {
-    return [ex.epoch || 0, ex.srcId, ex.cat, ex.status, ex.words, ex.sort].join('|');
+    // 书源集合也进签名：导入 / 清空 / 开关书源后回到发现页要重建，否则保活层还是旧的空态
+    var sk = Store.sources().map(function (s) { return s.id + (s.enabled === false ? '0' : '1') + (s.exploreUrl ? 'e' : ''); }).join(',');
+    return [ex.epoch || 0, ex.srcId, ex.cat, ex.status, ex.words, ex.sort, Store.sources().length, sk].join('|');
   }
 
   function exMetaHtml(list, visCount) {
@@ -2145,6 +2174,10 @@ var App = (function () {
     if (onChip && onChip.scrollIntoView) onChip.scrollIntoView({ inline: 'center', block: 'nearest' });
     var gs = $('exGoSrc');
     if (gs) gs.onclick = function () { go('sources'); };
+    var gs3 = $('exGoSrc3');
+    if (gs3) gs3.onclick = function () { go('sources'); };
+    var gse = $('exGoSearch');
+    if (gse) gse.onclick = function () { go('search'); };
     var gs2 = $('exGoSrc2');
     if (gs2) gs2.onclick = function () { go('sources'); };
   }

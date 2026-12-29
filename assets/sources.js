@@ -222,14 +222,26 @@ var Source = (function () {
     if (raw.charAt(0) === '[' || raw.charAt(0) === '{') {
       try {
         var j = JSON.parse(raw);
-        if (!Array.isArray(j)) j = j.data || j.list || [];
-        return j.filter(function (x) { return x && x.url; }).map(function (x) {
-          return { name: String(x.name || '推荐').trim(), url: String(x.url).trim() };
-        });
+        if (!Array.isArray(j)) j = j.data || j.list || j.items || [];
+        if (Array.isArray(j)) {
+          var arr = [];
+          j.forEach(function (x) {
+            if (!x) return;
+            if (typeof x === 'string') {          // ["推荐::/x", ...] 这种写法
+              var k = x.indexOf('::');
+              if (k > 0) arr.push({ name: x.slice(0, k).trim(), url: x.slice(k + 2).trim() });
+              return;
+            }
+            var u = x.url || x.href || x.value;
+            if (!u) return;
+            arr.push({ name: String(x.name || x.title || x.label || '推荐').trim(), url: String(u).trim() });
+          });
+          return arr;
+        }
       } catch (e) { }
     }
     var out = [];
-    raw.split(/&&|\n/).forEach(function (line) {
+    raw.split(/&&|\n|\r\n/).forEach(function (line) {
       line = line.trim();
       if (!line) return;
       var i = line.indexOf('::');
