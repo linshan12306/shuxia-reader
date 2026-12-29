@@ -5,19 +5,25 @@ ArkWeb 组件 + 与 Android 版同名的 `Native` 桥，页面资源在 `entry/s
 ## 构建（DevEco Studio）
 
 1. DevEco Studio → `File → Open` 选本目录（`platforms/harmony`），等右下角 Sync 跑完。
-2. 首次打开如果提示 SDK / modelVersion 不匹配：`File → Project Structure → Project` 里把 **Compatible SDK** 选成你本机已装的版本（当前工程写的是 `26.0.1(26)`）。
-3. 签名：`File → Project Structure → Signing Configs` → 勾 **Automatically generate signature**，登录华为账号，DevEco 会生成调试证书。
+2. 工程里 Compatible SDK 写的是 `26.0.1`（DevEco 26.0.1 SDK）；本机装的是别的版本就在 `File → Project Structure → Project` 改。
+3. 签名：`File → Project Structure → Signing Configs` → 勾 **Automatically generate signature**，登录华为账号（需已完成实名认证），**并先用 USB 连上鸿蒙手机**（调试 Profile 里要写入设备 UDID，没设备时这一步会失败），DevEco 会生成调试证书和 Profile 到 `C:\Users\<你>\.ohos\config`。
    （没有这一步产出的是 unsigned hap，手机装不上。）
 4. 真机：`Run 'entry'`（会同时打 hap 并安装）。只要包不签名分发：`Build → Build Hap(s)/APP(s) → Build Hap(s)`。
 
 产物路径：`entry/build/default/outputs/default/entry-default-signed.hap`
 
-命令行（DevEco 自带工具链，在工程根执行）：
+命令行（DevEco 自带工具链，已在本机 DevEco 26.0.1 / hvigor 6.26.20 验证通过）：
 
 ```powershell
 $dev = "D:\Program Files\Huawei\DevEco Studio"
-& "$dev\tools\node\node.exe" "$dev\tools\hvigor\bin\hvigorw.js" --mode module -p product=default assembleHap --no-daemon
+$env:DEVECO_SDK_HOME = "$dev\sdk"
+& "$dev\tools\node\node.exe" "$dev\tools\hvigor\bin\hvigorw.js" --no-daemon -p product=default assembleHap
 ```
+
+产物：`entry/build/default/outputs/default/entry-default-unsigned.hap`。
+没配签名时日志会提示 `No signingConfig found for product default`，产出的是 **unsigned** 包，真机装不上。
+`build-profile.json5` 的 `compatibleSdkVersion` 必须是 `26.0.1` 这种 `major.minor.patch` 格式（写成 `26.0.1(26)` 会报 `api version parameter is illegal`）。
+
 
 ## 已实现 / 未实现
 

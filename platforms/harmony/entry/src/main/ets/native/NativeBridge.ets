@@ -44,8 +44,6 @@ export class NativeBridge {
       const opt: promptAction.ShowToastOptions = { message: msg, duration: 2000 };
       if (this.ui) {
         this.ui.getPromptAction().showToast(opt);
-      } else {
-        promptAction.showToast(opt);
       }
     } catch (e) {
       // 忽略
