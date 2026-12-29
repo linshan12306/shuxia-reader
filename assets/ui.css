@@ -407,6 +407,8 @@ html, body {
   padding: 2px 14px 8px;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
 }
 .chips-bar::-webkit-scrollbar { display: none; }
 .fc {
@@ -951,3 +953,20 @@ button { margin: 0; box-sizing: border-box; }
   -webkit-overflow-scrolling: touch;
 }
 .group-bar::-webkit-scrollbar { display: none; }
+
+/* ---- v3.12 书源选择：横向芯片末尾入口 + 挑选面板 ---- */
+.chips-bar .fc.more {
+  border: 1px dashed var(--m-primary);
+  background: transparent;
+  color: var(--m-primary);
+  font-weight: 600;
+}
+.ibtn.txt.danger-txt { color: #c0492b; }
+.src-pick .body { padding: 0 6px 14px; max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.src-pick .find-bar { padding: 0 14px 8px; }
+.src-pick .sp-row { padding: 12px 10px; border-radius: 12px; }
+.src-pick .sp-row .t b { font-size: 14.5px; font-weight: 600; display: block; }
+.src-pick .sp-row .t small { display: block; font-size: 11.5px; color: var(--m-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.src-pick .sp-row .r { font-size: 14px; color: var(--m-primary); width: 18px; text-align: right; }
+.src-pick .sp-row.on { background: var(--m-surface2); }
+.src-pick .sp-row.on .t b { color: var(--m-primary); }

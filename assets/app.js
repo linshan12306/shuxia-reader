@@ -651,6 +651,7 @@ var App = (function () {
       '<header class="appbar"><button class="ibtn" id="btnBack" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>书源</h1>' +
       '<span class="sub">' + (list.length ? list.length + ' 个' : '') + '</span>' +
       '<span class="spacer"></span>' +
+      (list.length ? '<button class="ibtn txt danger-txt" id="btnClearSrc">清空</button>' : '') +
       '<button class="ibtn txt" id="btnImport">导入</button></header>' +
       '<div class="scroll"><div class="card-list">' +
       (list.length ? rows
@@ -680,7 +681,7 @@ var App = (function () {
       '<div class="tile"><div class="ico">📚</div>' +
       '<div class="t"><b>书架</b><small>共 ' + cnt + ' 本 · 书源 ' + sc + ' 个</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.11 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.12 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -804,6 +805,25 @@ var App = (function () {
     if (c.name === 'sources') {
       var bi = $('btnImport');
       if (bi) bi.onclick = function () { go('import'); };
+      var bc = $('btnClearSrc');
+      if (bc) bc.onclick = function () {
+        var n = Store.sources().length;
+        confirmSheet('清空全部书源',
+          '<div class="hint">会删除本地保存的 <b>' + n + '</b> 个书源（含导入的 JSON）。<br>' +
+          '书架里的书、阅读进度、已缓存的章节和封面都不受影响，' +
+          '但要重新导入书源或换源才能继续看新章节。</div>',
+          '清空书源', function () {
+            Store.clearSources();
+            ex.srcId = ''; ex.items = []; ex.byKey = {}; ex.page = 1; ex.hasMore = true; ex.epoch++;
+            ex.shown = EX_BATCH;
+            try {
+              var ks = Object.keys(localStorage);
+              for (var i = 0; i < ks.length; i++) if (ks[i].indexOf('sx_ex_') === 0) localStorage.removeItem(ks[i]);
+            } catch (e) {}
+            render();
+            toast('已清空全部书源');
+          }, true);
+      };
       var ei = $('emptyImport');
       if (ei) ei.onclick = function () { go('import'); };
       var wrap = qs('.screen .scroll');
@@ -864,7 +884,7 @@ var App = (function () {
           } else if (a === 'about') {
             openMask('<div class="sheet"><header>关于书匣<span class="spacer"></span>' +
               '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-              '<div class="hint" style="padding:0 4px 10px">版本 3.11<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
+              '<div class="hint" style="padding:0 4px 10px">版本 3.12<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
               '书籍、进度、书源全部只存在本机。<br><br>' +
               '本应用仅用于阅读你有权访问的内容，请勿用于侵犯版权。</div></div></div>');
           }
@@ -1663,6 +1683,57 @@ var App = (function () {
     return Store.enabledSources().filter(function (s) { return Source.exploreEntries(s).length > 0; });
   }
 
+  /* 书源很多时的挑选面板：列表 + 搜索，点一下就切 */
+  function showSrcPicker() {
+    var srcs = exSources();
+    if (!srcs.length) { toast('还没有可用的发现源'); return; }
+    var m = openMask('<div class="sheet src-pick"><header>选择书源<span class="spacer"></span>' +
+      '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>' +
+      '<div class="find-bar"><input class="input" id="spQ" placeholder="搜索书源名称 / 分组" autocomplete="off"></div>' +
+      '<div class="body" id="spList"></div></div>');
+    var q = m.querySelector('#spQ');
+    var out = m.querySelector('#spList');
+
+    function paint(kw) {
+      kw = String(kw || '').trim().toLowerCase();
+      var list = srcs.filter(function (s) {
+        if (!kw) return true;
+        return (s.bookSourceName || '').toLowerCase().indexOf(kw) >= 0 ||
+          (s.bookSourceGroup || '').toLowerCase().indexOf(kw) >= 0;
+      });
+      var rows = [{ id: '', name: '全部源', group: '在发现页看所有源的推荐' }].concat(list.map(function (s) {
+        return { id: s.id, name: s.bookSourceName, group: s.bookSourceGroup || s.bookSourceUrl || '' };
+      }));
+      if (!rows.length) { out.innerHTML = '<div class="mk-empty">没有匹配的书源</div>'; return; }
+      out.innerHTML = rows.map(function (o) {
+        var on = (o.id || '') === (ex.srcId || '');
+        return '<div class="srow sp-row' + (on ? ' on' : '') + '" data-pick="' + esc(o.id) + '">' +
+          '<div class="t"><b>' + esc(o.name) + '</b>' + (o.group ? '<small>' + esc(o.group) + '</small>' : '') + '</div>' +
+          '<div class="r">' + (on ? '✓' : '') + '</div></div>';
+      }).join('');
+    }
+    paint('');
+
+    q.addEventListener('input', function () { paint(q.value); });
+    m.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]') || e.target === m) { closeMask(m); return; }
+      var r = e.target.closest('[data-pick]');
+      if (!r) return;
+      var id = r.dataset.pick || '';
+      closeMask(m);
+      if (id === (ex.srcId || '')) return;
+      ex.srcId = id;
+      ex.shown = EX_BATCH;
+      var lv2 = keepViews.explore || $('app');
+      Array.prototype.forEach.call(lv2.querySelectorAll('[data-src]'), function (el) {
+        el.classList.toggle('on', (el.dataset.src || '') === ex.srcId);
+      });
+      var onEl = lv2.querySelector('#exSrcBar .fc.on');
+      if (onEl && onEl.scrollIntoView) onEl.scrollIntoView({ inline: 'center', block: 'nearest' });
+      loadExplore(true);
+    });
+  }
+
   function exEntries(src, cat) {
     var ents = Source.exploreEntries(src);
     if (!ents.length) return [];
@@ -1837,7 +1908,8 @@ var App = (function () {
     var srcChips = '<div class="chips-bar" id="exSrcBar"><span class="fc' + (!ex.srcId ? ' on' : '') + '" data-src="">全部源</span>' +
       srcs.map(function (s) {
         return '<span class="fc' + (ex.srcId === s.id ? ' on' : '') + '" data-src="' + esc(s.id) + '">' + esc(s.bookSourceName) + '</span>';
-      }).join('') + '</div>';
+      }).join('') +
+      (srcs.length > 3 ? '<span class="fc more" id="exSrcMore">更多源 ›</span>' : '') + '</div>';
 
     var catBar = '<div class="cat-bar" id="exCatBar">' + CATS.map(function (c) {
       return '<span class="cat' + (ex.cat === c[0] ? ' on' : '') + '" data-cat="' + c[0] + '">' + c[0] + '</span>';
@@ -2034,31 +2106,43 @@ var App = (function () {
         if (box.scrollTop + box.clientHeight >= box.scrollHeight - box.clientHeight * 1.5) exploreMore(2);
       }, { passive: true });
     }
+    // 切分类 / 切书源只改选中态 + 重载数据，不重建整页：否则横向滚动条会跳回最左边
+    function markOn(sel, onFn) {
+      Array.prototype.forEach.call(lv.querySelectorAll(sel), function (el) { el.classList.toggle('on', onFn(el)); });
+    }
     Array.prototype.forEach.call(lv.querySelectorAll('[data-cat]'), function (el) {
       el.onclick = function () {
         if (ex.cat === el.dataset.cat) return;
         ex.cat = el.dataset.cat;
-        render();
+        markOn('[data-cat]', function (x) { return x.dataset.cat === ex.cat; });
+        ex.shown = EX_BATCH;
         loadExplore(true);
       };
     });
     Array.prototype.forEach.call(lv.querySelectorAll('[data-src]'), function (el) {
       el.onclick = function () {
-        if (ex.srcId === el.dataset.src) return;
-        ex.srcId = el.dataset.src;
-        render();
+        var id = el.dataset.src || '';
+        if (ex.srcId === id) return;
+        ex.srcId = id;
+        markOn('[data-src]', function (x) { return (x.dataset.src || '') === ex.srcId; });
+        ex.shown = EX_BATCH;
         loadExplore(true);
       };
     });
+    var moreBtn = lv.querySelector('#exSrcMore');
+    if (moreBtn) moreBtn.onclick = showSrcPicker;
     Array.prototype.forEach.call(lv.querySelectorAll('[data-f]'), function (el) {
       el.onclick = function () {
         if (ex[el.dataset.f] === el.dataset.v) return;
         ex[el.dataset.f] = el.dataset.v;
         ex.shown = EX_BATCH;
-        render();
+        markOn('[data-f]', function (x) { return ex[x.dataset.f] === x.dataset.v; });
         paintExplore();
       };
     });
+    // 视图重建后把当前选中的书源芯片滚到可见位置，免得切源后看不到自己在哪个源
+    var onChip = lv.querySelector('#exSrcBar .fc.on');
+    if (onChip && onChip.scrollIntoView) onChip.scrollIntoView({ inline: 'center', block: 'nearest' });
     var gs = $('exGoSrc');
     if (gs) gs.onclick = function () { go('sources'); };
     var gs2 = $('exGoSrc2');
