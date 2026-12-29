@@ -82,6 +82,8 @@ var Store = (function () {
     saveCfg: function () { return set(K.C, cfg); },
 
     enabledSources: function () { return sources.filter(function (s) { return s.enabled !== false; }); },
+    /* 清空全部书源：只删源配置，书架里的书、进度、缓存都不动 */
+    clearSources: function () { sources.length = 0; return set(K.S, sources); },
     getSource: function (id) {
       for (var i = 0; i < sources.length; i++) if (sources[i].id === id) return sources[i];
       return null;
