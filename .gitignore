@@ -3,3 +3,14 @@ build/
 *.idsig
 *.jks
 .DS_Store
+
+# 鸿蒙 / iOS 构建产物
+platforms/harmony/**/build/
+platforms/harmony/**/oh_modules/
+platforms/harmony/.hvigor/
+platforms/harmony/.clangd
+platforms/ios/build/
+platforms/ios/*.xcodeproj
+platforms/ios/**/xcuserdata/
+*.hap
+*.ipa

@@ -1,0 +1,28 @@
+name: Shuxia
+options:
+  bundleIdPrefix: com.self
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ENABLE_BITCODE: NO
+    CODE_SIGN_STYLE: Automatic            # 用你自己的 Apple ID / 开发者证书签名
+targets:
+  Shuxia:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Shuxia
+      - path: web
+        type: folder                      # 保留目录结构，Bundle 里就是 web/index.html
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.self.reader
+        PRODUCT_NAME: Shuxia
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Shuxia/Info.plist

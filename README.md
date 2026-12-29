@@ -119,6 +119,23 @@ python3 tools/test_blank_page.py      # 空白页回归
 - **debug 用的假书源必须带 `Access-Control-Allow-Origin: *`**，否则跨端口 fetch 失败（`dev_server.py` 同源，没这个问题）。
 - **阅读器分页依赖真实排版**：改分页相关代码后要在 3 种字号 × 2 种视口下各看一眼，`test_blank_page.py` 已经覆盖。
 
+
+## 多端壳工程
+
+| 端 | 目录 | 产物 | 构建环境 |
+| --- | --- | --- | --- |
+| Android | `novel-app/java` + `assets` | `build.sh` → `.apk` | Linux / macOS / Windows（aapt2 + javac + d8） |
+| iOS | `platforms/ios` | `.ipa` | **必须 macOS + Xcode** |
+| HarmonyOS | `platforms/harmony` | `.hap` | DevEco Studio（Windows / macOS） |
+
+三端共用同一份前端（`assets/`），各自实现同名 `Native` 桥：
+`http / getImage / toast / exit / saveFile / setBrightness / setKeyCapture / ttsSpeak / ttsStop / version`，
+JS 回调统一是 `window.__httpResult(id,json)`、`window.__cover(tag,dataUrl)`、`window.__ttsDone(id)`。
+改前端只需改 `assets/`，两端壳把 `assets` 复制到：
+`platforms/ios/web`、`platforms/harmony/entry/src/main/resources/rawfile/web`（有同步脚本 `scripts/sync_web.sh`）。
+
+各端差异见 `platforms/ios/README.md`、`platforms/harmony/README.md`。
+
 ## 分支约定
 
 | 分支 | 用途 | 说明 |
