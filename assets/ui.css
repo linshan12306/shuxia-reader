@@ -44,21 +44,26 @@ html, body {
   justify-content: flex-start;
   align-items: center;
   min-height: 0;
-  gap: 6px;
-  padding: calc(env(safe-area-inset-top) + 14px) 12px 8px 16px;
+  gap: 4px;
+  padding: calc(env(safe-area-inset-top) + 14px) 8px 8px 14px;
 }
+/* 窄屏（360dp 一档）顶栏要能一行放下：文字一律不换行、不被压缩，
+   多余的宽度只由 .spacer 吸收，避免「书架」「1 本」「管理」被挤成竖排 */
 .appbar h1 {
   font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.4px;
   margin: 0;
   line-height: 1.2;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
-.appbar .sub { font-size: 13px; color: var(--m-sub); margin-left: 8px; }
-.spacer { flex: 1; }
+.appbar .sub { font-size: 13px; color: var(--m-sub); margin-left: 2px; white-space: nowrap; flex: 0 0 auto; }
+.spacer { flex: 1 1 auto; min-width: 2px; }
 .ibtn {
-  width: 42px; height: 42px;
-  min-width: 42px;
+  width: 40px; height: 40px;
+  min-width: 40px;
+  flex: 0 0 auto;
   border: 0; padding: 0;
   border-radius: 50%;
   background: transparent;
@@ -68,7 +73,8 @@ html, body {
 }
 .ibtn:active { background: rgba(0,0,0,.06); }
 .ibtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.ibtn.txt { width: auto; padding: 0 12px; font-size: 14px; font-weight: 600; color: var(--m-primary); }
+.ibtn.txt { width: auto; padding: 0 9px; font-size: 14px; font-weight: 600; color: var(--m-primary);
+  white-space: nowrap; flex: 0 0 auto; }
 
 .scroll {
   flex: 1 1 auto;
@@ -962,6 +968,7 @@ button { margin: 0; box-sizing: border-box; }
   font-weight: 600;
 }
 .ibtn.txt.danger-txt { color: #c0492b; }
+@media (max-width: 339px) { .appbar .sub { display: none; } }
 .src-pick .body { padding: 0 6px 14px; max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .src-pick .find-bar { padding: 0 14px 8px; }
 .src-pick .sp-row { padding: 12px 10px; border-radius: 12px; }
