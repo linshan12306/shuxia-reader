@@ -310,7 +310,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "2.1";
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager()
+                        .getPackageInfo(getPackageName(), 0);
+                return pi.versionName == null ? "3.16" : pi.versionName;
+            } catch (Throwable e) {
+                return "3.16";
+            }
         }
     }
 

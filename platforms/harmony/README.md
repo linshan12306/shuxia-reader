@@ -36,12 +36,13 @@ $env:DEVECO_SDK_HOME = "$dev\sdk"
 | 朗读 TTS | ⚠️ 未接系统朗读引擎，`ttsSpeak` 立即回调 `__ttsDone`，流程不卡但不发声 |
 | 音量键翻页 | ❌ 音量键由系统消费，普通应用拿不到，`setKeyCapture` 是空实现 |
 
-> 前端页面里 `Native.version()` 在鸿蒙返回 `ohos-3.13`，iOS 返回 `ios-3.13`，Android 是 `2.1`，需要按端分支时可用它。
+> 前端页面里 `Native.version()` 三端都能区分：Android 返回 `versionName`（如 `3.16`）、鸿蒙返回 `ohos-3.16`、iOS 返回 `ios-3.16`。
+> Android / iOS 是运行时读包版本（自动跟随）；鸿蒙读的是 `NativeBridge.ets` 顶部的 `APP_VERSION_NAME` 常量，改版本号时要一起改。
 
 ## 目录
 
 ```
-AppScope/app.json5                 包名 com.self.reader / 版本 3.13(28)
+AppScope/app.json5                 包名 com.self.reader / 版本 3.16(31)
 build-profile.json5                产品与 SDK 版本
 hvigor/hvigor-config.json5         hvigor 模型版本
 entry/src/main/module.json5        模块、Ability、INTERNET 权限

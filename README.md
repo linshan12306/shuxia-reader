@@ -1,11 +1,10 @@
 # 书匣 · 源码结构与本地调试
 
-下载页（含安装包、使用说明、在线预览）：https://linshan12306.github.io/shuxia-reader/
+**下载页（安装包 + 使用说明 + 在线预览）：<https://linshan12306.github.io/shuxia-reader/>**
 
-部署下载页：`bash scripts/deploy_pages.sh`（打包好 APK 后跑，自动推 gh-pages）
-
-纯本地 Android WebView 壳：`MainActivity` 只负责一个全屏 WebView + 一个 `Native` JS Bridge（发 HTTP、拉封面、存文件），
-界面和逻辑全在 `assets/` 里的原生 JS + CSS，没有构建步骤、没有 npm 依赖。
+纯本地三端 WebView 壳：`MainActivity` 只负责一个全屏 WebView + 一个 `Native` JS Bridge（发 HTTP、拉封面、存文件），
+界面和逻辑全在 `assets/` 里的原生 JS + CSS，没有构建步骤、没有 npm 依赖。改前端 → `bash build.sh` 出包 →
+`bash scripts/deploy_pages.sh` 发下载页（见第五节）。
 
 ## 一、目录
 
@@ -16,14 +15,21 @@
 │   ├── build.sh                   ← aapt2 + javac + d8 + zipalign + apksigner，一条命令出 APK
 │   ├── res/drawable/ic_launcher.png
 │   ├── java/com/self/reader/MainActivity.java   ← WebView 壳 + Bridge（Native.http / getImage / saveFile）
-│   └── assets/                    ← 全部前端源码
-│       ├── index.html             页面骨架（#app / #tabbar / #toast）
-│       ├── style.css   ui.css      基础样式 / 界面样式（含阅读器分栏、发现页九宫格）
-│       ├── engine.js               规则引擎：JSONPath、CSS 选择器、http 封装（走 Native.http）
-│       ├── sources.js              书源解析：search / info / toc / content
-│       ├── store.js                本地存储：书架、书源、设置、目录缓存（localStorage）
-│       ├── reader.js               阅读器：分栏分页、切章、预取、正文缓存、目录面板
-│       └── app.js                  主界面：书架 / 发现 / 搜索 / 详情 / 设置 / 离线缓存
+│   ├── assets/                    ← 全部前端源码（三端共用，无构建步骤）
+│   │   ├── index.html             页面骨架（#app / #tabbar / #toast）
+│   │   ├── style.css   ui.css      基础样式 / 界面样式（含阅读器分栏、发现页九宫格）
+│   │   ├── native-web.js           浏览器兜底桥：没有 window.Native 时用 fetch / FileReader / 语音合成顶上
+│   │   ├── engine.js               规则引擎：JSONPath、CSS 选择器、http 封装（走 Native.http）
+│   │   ├── sources.js              书源解析：search / info / toc / content
+│   │   ├── store.js                本地存储：书架、书源、设置、目录缓存（localStorage + IndexedDB）
+│   │   ├── reader.js               阅读器：分栏分页、切章、预取、正文缓存、目录面板
+│   │   └── app.js                  主界面：书架 / 发现 / 搜索 / 详情 / 设置 / 离线缓存
+│   ├── site/                      ← 下载站（index.html + img/ + 空 download/），部署到 gh-pages
+│   ├── scripts/
+│   │   ├── sync_web.sh             把 assets 同步进 iOS / 鸿蒙壳
+│   │   └── deploy_pages.sh         一条命令发「下载页 + /web/ 预览 + 最新 APK」到 gh-pages
+│   ├── platforms/{ios,harmony}/    多端壳工程（见文末「多端壳工程」）
+│   └── CHANGELOG.md  README.md
 ├── tools/                          ← 测试与调试脚本（不需要装进 APK）
 │   ├── dev_server.py               ★ 本地调试服务器（静态资源 + 假书源 + 浏览器版 Native）
 │   ├── demo_srv.py                 假书源接口（20 本书 / 每本 24 章 / 程序生成封面）
@@ -33,8 +39,12 @@
 │   ├── test_toc_cache_v34.py       目录缓存
 │   ├── test_explore_v35.py         发现页铺满 / 封面不闪 / 连取多页
 │   ├── test_chapter_switch.py      切章无空白帧 / 同帧切换 / 慢源
-│   └── test_blank_page.py          空白页回归（末页有正文 / 页数漂移自愈 / 空章兜底）
-└── 书匣-v3.5.1.apk
+│   ├── test_blank_page.py          空白页回归（末页有正文 / 页数漂移自愈 / 空章兜底）
+│   ├── test_v311~v313.py           书签摘录 / 书源芯片 / 发现页诊断
+│   ├── test_shelf_batch.py         书架批量管理（28 项）
+│   ├── shot_*.py                  界面截图（shot_site.py 生成下载站用图，会自带假书源）
+│   └── probe_*.py                 量尺寸（顶栏各宽度、网页版链路）
+└── 书匣-v3.16.apk                 当前安装包（构建产物，不入库）
 ```
 
 ## 二、日常调试：浏览器里跑，不需要 Android SDK
@@ -55,14 +65,21 @@ python3 tools/dev_server.py          # 默认 8095，端口被占用会自动往
 | `/api/...` `/cover/...` | 假书源接口（20 本书、每本 24 章、程序生成封面），无需外网 |
 | `/api/dev/init.js` | 注入 2 个书源 + 5 本在架书 + 24 章目录缓存 + 浏览器版 `window.Native` |
 
-浏览器里 `window.Native` 的四个方法是这样替身的（对应 Java Bridge）：
+浏览器里 `window.Native` 有两套替身，用途不同：
+
+- `assets/native-web.js`：**随包发布**的兜底桥，`index.html` 里判断 `window.Native` 不存在才加载（App 内不会加载）。它给公网 `/web/` 预览用，只有 UI 与本地功能，在线抓书受跨域限制。
+- `tools/dev_server.py` 注入的 mock：**只在调试时**用，除四个方法外还会写假书源、书架、目录缓存，方便跑用例。
+
+四个方法对应的替身：
+
+
 
 | Native 方法 | Java 里 | 浏览器里 |
 |---|---|---|
 | `http(id, method, url, headers, body)` | HttpURLConnection 线程池，回调 `window.__httpResult` | `fetch`，同样的回调 |
 | `getImage(url, headers, tag)` | 下载图片转 base64，回调 `window.__cover` | `fetch` + FileReader |
 | `saveFile(name, text)` | 写 Downloads | `Blob` + `<a download>` |
-| `version()` | 返回版本号 | 返回 `dev` |
+| `version()` | 返回版本号 | `dev`（dev_server）/ `web-3.x · 网页预览`（native-web.js） |
 
 数据被写进 localStorage，刷新不丢；想恢复初始数据访问 `http://127.0.0.1:8095/?reset=1`。
 
@@ -73,7 +90,7 @@ python3 tools/dev_server.py          # 默认 8095，端口被占用会自动往
 
 APK 里已经开了 `WebView.setWebContentsDebuggingEnabled(true)`：
 
-1. 手机装 `书匣-v3.5.1.apk`，打开 App；
+1. 手机装 `书匣-v3.16.apk`（从下载页取最新版），打开 App；
 2. 手机开「开发者选项 → USB 调试」，连电脑，`adb devices` 能看到设备；
 3. 电脑 Chrome 打开 `chrome://inspect/#devices`，列表里出现 `com.self.reader` 的 `file:///android_asset/index.html`，
    点 **inspect** 就是真机的 DOM、Console、Network（和桌面 DevTools 一样）。
@@ -99,7 +116,40 @@ cd novel-app && bash build.sh
 签名用的是 `novel-app/build/ks.jks`（首次运行自动生成，口令 `shuxia123`）。
 要让新包覆盖安装旧包，**必须用同一个 keystore**；换机器时把 `build/ks.jks` 一起带过去，否则只能先卸载。
 
-## 五、改完怎么验证
+## 五、发下载页与在线预览（gh-pages）
+
+站点只有一个分支一条链：`gh-pages` 分支，Pages 用 legacy 源（分支 `gh-pages`、路径 `/`）。
+
+| 路径 | 内容 |
+|---|---|
+| `/` | 下载页 `site/index.html`：下载按钮、文件信息、截图、能力清单、上手五步、手势速查、FAQ、iOS/鸿蒙说明、版本记录 |
+| `/web/` | `assets/` 原样复制，H5 在线预览（同一份前端，靠 `native-web.js` 兜底桥跑；在线抓书受跨域限制） |
+| `/download/shuxia-v<版本>.apk` | 当前安装包，手机点按钮直接下 |
+| `/download/shuxia-latest.apk` | 同一个文件，给固定链接用 |
+| `/img/*.jpg` | 下载页截图（`tools/shot_site.py` 出图后缩到 540 宽，质量 86） |
+
+发布就两条命令：
+
+```bash
+cd novel-app && bash build.sh        # 出包：../书匣-v<版本>.apk
+bash scripts/deploy_pages.sh         # 发站：site/ + assets→/web/ + 最新 APK，自动推 gh-pages
+```
+
+`deploy_pages.sh` 会校验「`site/index.html` 里的下载链接版本 = 实际打出的 APK 版本」，不一致直接报错退出，避免把新包挂在旧说明下。
+提交后 1~2 分钟生效；刚推完访问 404 是 Pages 还在 `building`，别急着重推。
+
+改版本号要同步这六处，漏一处就会出现「关于页写 3.15、包是 3.16」：
+
+1. `build.sh`：`OUT` 文件名 + `--version-code/--version-name`
+2. `AndroidManifest.xml`：`android:versionCode` / `android:versionName`
+3. `assets/app.js`：设置页「关于书匣」两处版本串
+4. `platforms/harmony/AppScope/app.json5`：`versionCode` / `versionName`
+5. `platforms/ios/*/Info.plist`：`CFBundleShortVersionString` / `CFBundleVersion`
+6. `platforms/harmony/entry/src/main/ets/native/NativeBridge.ets` 顶部 `APP_VERSION_NAME`（鸿蒙的 `Native.version()` 读这个常量；Android / iOS 是运行时读包信息，不用手改）
+
+改了 `assets/` 记得再跑一次 `bash scripts/sync_web.sh`，把前端同步进 `platforms/ios/web` 与 `platforms/harmony/.../rawfile/web`。
+
+## 六、改完怎么验证
 
 ```bash
 cd /home/user/Doubao/chats/38461822363578882
@@ -109,12 +159,15 @@ python3 tools/test_toc_cache_v34.py   # 目录缓存
 python3 tools/test_explore_v35.py     # 发现页网格 / 封面 / 多页加载
 python3 tools/test_chapter_switch.py  # 切章丝滑度
 python3 tools/test_blank_page.py      # 空白页回归
+python3 tools/test_shelf_batch.py     # 书架批量管理
+python3 tools/test_v312.py            # 书源芯片条 / 清空书源
+python3 tools/test_v313.py            # 发现页空态诊断 / 书源来源标注
 ```
 
 每个脚本自己起静态服务器和假书源（端口 879x/89xx），跑完打印 `PASS/FAIL` 行和 `RESULT ALL PASS`，
 截图写到 `预览图/`。脚本依赖 `playwright` + 本机 Chromium（`/usr/local/bin/chromium`）。
 
-## 六、几个容易踩的坑
+## 七、几个容易踩的坑
 
 - **必须走 http，不要双击 index.html**：`file://` 下 fetch、IndexedDB 行为都不一样，会调出假问题。
 - **`window.toast` 是 DOM 元素，不是函数**：`#toast` 这个 div 会顶掉同名全局变量；`app.js` 里的 `toast()` 是 IIFE 内部函数，
@@ -122,6 +175,8 @@ python3 tools/test_blank_page.py      # 空白页回归
 - **发现页首屏不是靠 `App.go('explore')` 触发**，要点底部 `[data-tab=explore]`，`tabGo` 里才调 `loadExplore(true)`。
 - **debug 用的假书源必须带 `Access-Control-Allow-Origin: *`**，否则跨端口 fetch 失败（`dev_server.py` 同源，没这个问题）。
 - **阅读器分页依赖真实排版**：改分页相关代码后要在 3 种字号 × 2 种视口下各看一眼，`test_blank_page.py` 已经覆盖。
+- **gh-pages 有 CDN 缓存**：推完立刻访问可能还是旧文件，带 `?v=2` 之类的查询串可绕过；确认新内容是否生效先查 `gh api repos/<owner>/<repo>/pages --jq .status`。
+- **网页版不能真抓书**：书源站基本不发 CORS 头，`fetch` 会被浏览器拦；`/web/` 只用于看界面与本地 TXT，别拿它验证抓书逻辑（抓书用 `tools/dev_server.py` 或真机）。
 
 
 ## 多端壳工程
@@ -140,6 +195,10 @@ JS 回调统一是 `window.__httpResult(id,json)`、`window.__cover(tag,dataUrl)
 
 各端差异见 `platforms/ios/README.md`、`platforms/harmony/README.md`。
 
+当前状态：Android 有可直接安装的包（自签名，v3.16 / versionCode 31）；iOS 需要 macOS + Xcode，免费 Apple ID 签名只有 7 天、
+过期要重签，云主机没有 Xcode、本机是 Windows，所以没有现成 ipa；鸿蒙需要 AGC 个人实名认证 + 手机连电脑，
+在 DevEco「Project Structure → Signing Configs」自动生成证书后才能装真机——本机能编出 `entry-default-unsigned.hap`，但那个包装不上。
+
 ## 分支约定
 
 | 分支 | 用途 | 说明 |
@@ -149,4 +208,7 @@ JS 回调统一是 `window.__httpResult(id,json)`、`window.__cover(tag,dataUrl)
 | `feature/*` | 功能分支 | 从 `develop` 切出，例如 `feature/bookshelf-group`；完成后合回 `develop` 并删除 |
 | `fix/*` | 修 bug | 从 `develop` 或 `main` 切出，修完合回对应分支 |
 
-发版流程：`feature/*` → `develop` 验证 → 合入 `main` → `git tag vX.Y` → 用 `build.sh` 出包 → `gh release create vX.Y ./书匣-vX.Y.apk`。构建产物（`build/`、`*.apk`、`*.jks`）均不入库。
+发版流程：`feature/*` → `develop` 验证 → 合入 `main` → `git tag vX.Y` → `bash build.sh` 出包 →
+`gh release create vX.Y ./书匣-vX.Y.apk` → `bash scripts/deploy_pages.sh` 更新下载页。
+安装包有两个落地处：Pages 的 `/download/`（国内打开快）与 GitHub Release（备援），版本要一致。
+构建产物（`build/`、`*.apk`、`*.jks`）均不入库；跨机器打包要把 `build/ks.jks` 带走，否则覆盖安装会签名冲突。

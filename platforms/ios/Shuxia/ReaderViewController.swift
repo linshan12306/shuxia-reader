@@ -16,6 +16,7 @@ final class ReaderViewController: UIViewController {
         cfg.defaultWebpagePreferences.allowsContentJavaScript = true
 
         // 页面一启动就装好 window.Native，之后 app.js 里所有 Native.xxx 都能用
+        let appVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.16"
         let shim = """
         (function(){
           if (window.Native) return;
@@ -30,7 +31,7 @@ final class ReaderViewController: UIViewController {
             setKeyCapture: function(on){ send('setKeyCapture', [!!on]); },
             ttsSpeak: function(id, text, rate){ send('ttsSpeak', [String(id||''), String(text||''), Number(rate)||1]); },
             ttsStop: function(){ send('ttsStop', []); },
-            version: function(){ return 'ios-3.13'; }
+            version: function(){ return 'ios-\(appVer)'; }
           };
         })();
         """

@@ -6,6 +6,8 @@
 - 同一套 H5 顺带可在下载站 `/web/` 在线预览（在线抓书受浏览器跨域限制，导入本地 TXT 正常）
 - 空书架时顶栏副标题（本数）为空不再留一个空胶囊
 - 新增 `scripts/deploy_pages.sh`：一条命令把下载页 + `/web/` 预览 + 最新 APK 推到 gh-pages
+- 三端 `Native.version()` 统一跟随版本号：Android 读 `versionName`（原来是写死的 `2.1`）、iOS 读 Info.plist、鸿蒙读 `APP_VERSION_NAME` 常量
+- README 补「发下载页与在线预览」一节、版本号同步清单、gh-pages 缓存等易踩的坑
 
 ## v3.15
 - 顶栏重排：书架页把排序/视图/管理收进右上「更多」菜单，顶栏只留标题、本数与「更多/搜索/添加」

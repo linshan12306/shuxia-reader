@@ -6,6 +6,9 @@ import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 
+// 版本号：与 AppScope/app.json5 的 versionName 保持一致（网页里 Native.version() 会带出去）
+const APP_VERSION_NAME: string = '3.16';
+
 /**
  * 与 Android 版 MainActivity.Bridge 同名同参的桥：
  * http / getImage / toast / exit / saveFile / setBrightness / setKeyCapture / ttsSpeak / ttsStop / version
@@ -232,6 +235,6 @@ export class NativeBridge {
   }
 
   version(): string {
-    return 'ohos-3.13';
+    return 'ohos-' + APP_VERSION_NAME;
   }
 }
