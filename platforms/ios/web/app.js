@@ -75,6 +75,7 @@ var App = (function () {
     list: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg>',
     compass: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8z"/></svg>',
     sort: '<svg viewBox="0 0 24 24"><path d="M4 6.5h10M4 12h7M4 17.5h4"/><path d="M17 5v13M14.2 15.2 17 18l2.8-2.8"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>',
     refresh: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4.5V9h-4.5"/></svg>'
   };
 
@@ -585,9 +586,7 @@ var App = (function () {
     var head = '<header class="appbar"><h1>书架</h1>' +
         '<span class="sub">' + (books.length ? books.length + ' 本' : '') + '</span>' +
         '<span class="spacer"></span>' +
-        (books.length ? '<button class="ibtn" id="btnSort" title="排序">' + IC.sort + '</button>' +
-          '<button class="ibtn txt" id="btnManage">管理</button>' : '') +
-        '<button class="ibtn" id="btnView" title="切换视图">' + (grid ? IC.list : IC.grid) + '</button>' +
+        (books.length ? '<button class="ibtn" id="btnMore" title="更多">' + IC.more + '</button>' : '') +
         '<button class="ibtn" id="btnSearchTop" title="搜索">' + IC.search + '</button>' +
         '<button class="ibtn" id="fab" title="添加">' + IC.plus + '</button></header>' +
       '<header class="appbar edit"><button class="ibtn txt" id="selExit">取消</button>' +
@@ -684,7 +683,7 @@ var App = (function () {
       '<div class="tile"><div class="ico">📚</div>' +
       '<div class="t"><b>书架</b><small>共 ' + cnt + ' 本 · 书源 ' + sc + ' 个</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.14 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.15 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -730,8 +729,28 @@ var App = (function () {
         else shelfRefreshHead();
         var sc = qs('.scroll'); if (sc) sc.scrollTop = sc.scrollTop;   // 保持滚动位置
       }
-      var bs = $('btnSort');
-      if (bs) bs.onclick = showSortSheet;
+      var bs = $('btnMore');
+      if (bs) bs.onclick = function () {
+        var gridNow = Store.cfg.shelfView !== 'list';
+        var curSort = Store.cfg.shelfSort || 'read';
+        var sortName = '';
+        for (var i = 0; i < SORTS.length; i++) if (SORTS[i][0] === curSort) sortName = SORTS[i][1];
+        var m = openMask('<div class="sheet"><header>更多<span class="spacer"></span>' +
+          '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
+          '<div class="srow" data-a="manage"><div class="t"><b>管理书架</b><small>批量选择、删除</small></div><div class="r">›</div></div>' +
+          '<div class="srow" data-a="sort"><div class="t"><b>排序方式</b><small>' + esc(sortName) + '</small></div><div class="r">›</div></div>' +
+          '<div class="srow" data-a="view"><div class="t"><b>视图</b><small>' + (gridNow ? '网格' : '列表') + '</small></div><div class="r">›</div></div>' +
+          '</div></div>');
+        m.addEventListener('click', function (e) {
+          var r = e.target.closest('[data-a]');
+          if (!r) return;
+          var a = r.dataset.a;
+          closeMask(m);
+          if (a === 'manage') shelfSetEdit(true);
+          else if (a === 'sort') showSortSheet();
+          else { Store.cfg.shelfView = Store.cfg.shelfView === 'list' ? 'grid' : 'list'; Store.saveCfg(); render(); }
+        });
+      };
       qsa('[data-g]').forEach(function (el) {
         el.onclick = function () {
           var g = el.dataset.g;
@@ -739,8 +758,6 @@ var App = (function () {
           render();
         };
       });
-      var bm = $('btnManage');
-      if (bm) bm.onclick = function () { shelfSetEdit(true); };
       var se = $('selExit');
       if (se) se.onclick = function () { shelfSetEdit(false); };
       setTimeout(function () { checkUpdates(false); }, 1200);
@@ -751,12 +768,6 @@ var App = (function () {
       };
       var sd = $('selDel');
       if (sd) sd.onclick = shelfDeleteSelected;
-      var bv = $('btnView');
-      if (bv) bv.onclick = function () {
-        Store.cfg.shelfView = Store.cfg.shelfView === 'list' ? 'grid' : 'list';
-        Store.saveCfg();
-        render();
-      };
       var st2 = $('btnSearchTop');
       if (st2) st2.onclick = function () { tabGo('search'); };
       var fb = $('fab');
@@ -887,7 +898,7 @@ var App = (function () {
           } else if (a === 'about') {
             openMask('<div class="sheet"><header>关于书匣<span class="spacer"></span>' +
               '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-              '<div class="hint" style="padding:0 4px 10px">版本 3.14<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
+              '<div class="hint" style="padding:0 4px 10px">版本 3.15<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
               '书籍、进度、书源全部只存在本机。<br><br>' +
               '本应用仅用于阅读你有权访问的内容，请勿用于侵犯版权。</div></div></div>');
           }

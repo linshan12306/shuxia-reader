@@ -44,25 +44,34 @@ html, body {
   justify-content: flex-start;
   align-items: center;
   min-height: 0;
-  gap: 4px;
-  padding: calc(env(safe-area-inset-top) + 14px) 8px 8px 14px;
+  gap: 6px;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px 10px 16px;
 }
-/* 窄屏（360dp 一档）顶栏要能一行放下：文字一律不换行、不被压缩，
-   多余的宽度只由 .spacer 吸收，避免「书架」「1 本」「管理」被挤成竖排 */
 .appbar h1 {
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.3px;
   margin: 0;
   line-height: 1.2;
   white-space: nowrap;
   flex: 0 0 auto;
 }
-.appbar .sub { font-size: 13px; color: var(--m-sub); margin-left: 2px; white-space: nowrap; flex: 0 0 auto; }
+.appbar .sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--m-sub);
+  background: var(--m-surface2);
+  border-radius: 999px;
+  padding: 2px 9px;
+  margin-left: 4px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  line-height: 1.5;
+}
 .spacer { flex: 1 1 auto; min-width: 2px; }
 .ibtn {
-  width: 40px; height: 40px;
-  min-width: 40px;
+  width: 38px; height: 38px;
+  min-width: 38px;
   flex: 0 0 auto;
   border: 0; padding: 0;
   border-radius: 50%;
@@ -70,11 +79,27 @@ html, body {
   color: var(--m-text);
   display: flex; align-items: center; justify-content: center;
   font-size: 13px;
+  transition: background .15s, transform .1s;
 }
 .ibtn:active { background: rgba(0,0,0,.06); }
-.ibtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.ibtn.txt { width: auto; padding: 0 9px; font-size: 14px; font-weight: 600; color: var(--m-primary);
-  white-space: nowrap; flex: 0 0 auto; }
+.ibtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ibtn.txt {
+  width: auto; height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--m-primary-dim);
+  color: var(--m-primary);
+  font-size: 13.5px; font-weight: 600;
+  white-space: nowrap; flex: 0 0 auto;
+}
+.ibtn.txt:active { background: #cfe0d8; }
+
+/* 主页面顶栏图标按钮：浅色圆底，层级分明不糊成一片 */
+.appbar .ibtn:not(.txt) { background: var(--m-surface2); }
+.appbar .ibtn:not(.txt):active { background: #e2ded4; transform: scale(.94); }
+/* 详情页顶栏返回箭头保持透明，贴合封面延伸背景 */
+.appbar.dt-bar .ibtn { background: transparent; }
+.appbar.dt-bar .ibtn:active { background: rgba(0,0,0,.06); transform: none; }
 
 .scroll {
   flex: 1 1 auto;
