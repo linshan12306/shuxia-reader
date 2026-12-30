@@ -44,7 +44,7 @@
 │   ├── test_shelf_batch.py         书架批量管理（28 项）
 │   ├── shot_*.py                  界面截图（shot_site.py 生成下载站用图，会自带假书源）
 │   └── probe_*.py                 量尺寸（顶栏各宽度、网页版链路）
-└── 书匣-v3.17.apk                 当前安装包（构建产物，不入库）
+└── 书匣-v3.18.apk                 当前安装包（构建产物，不入库）
 ```
 
 ## 二、日常调试：浏览器里跑，不需要 Android SDK
@@ -90,7 +90,7 @@ python3 tools/dev_server.py          # 默认 8095，端口被占用会自动往
 
 APK 里已经开了 `WebView.setWebContentsDebuggingEnabled(true)`：
 
-1. 手机装 `书匣-v3.17.apk`（从下载页取最新版），打开 App；
+1. 手机装 `书匣-v3.18.apk`（从下载页取最新版），打开 App；
 2. 手机开「开发者选项 → USB 调试」，连电脑，`adb devices` 能看到设备；
 3. 电脑 Chrome 打开 `chrome://inspect/#devices`，列表里出现 `com.self.reader` 的 `file:///android_asset/index.html`，
    点 **inspect** 就是真机的 DOM、Console、Network（和桌面 DevTools 一样）。
@@ -138,7 +138,7 @@ bash scripts/deploy_pages.sh         # 发站：site/ + assets→/web/ + 最新 
 `deploy_pages.sh` 会校验「`site/index.html` 里的下载链接版本 = 实际打出的 APK 版本」，不一致直接报错退出，避免把新包挂在旧说明下。
 提交后 1~2 分钟生效；刚推完访问 404 是 Pages 还在 `building`，别急着重推。
 
-改版本号要同步这六处，漏一处就会出现「关于页写 3.16、包是 3.17」：
+改版本号要同步这六处，漏一处就会出现「关于页写 3.17、包是 3.18」：
 
 1. `build.sh`：`OUT` 文件名 + `--version-code/--version-name`
 2. `AndroidManifest.xml`：`android:versionCode` / `android:versionName`
@@ -159,6 +159,7 @@ python3 tools/test_toc_cache_v34.py   # 目录缓存
 python3 tools/test_explore_v35.py     # 发现页网格 / 封面 / 多页加载
 python3 tools/test_chapter_switch.py  # 切章丝滑度
 python3 tools/test_v317.py            # 阅读页底部栏 / 朗读起点 / 听书面板
+python3 tools/test_v318.py            # 目录分页兜底 / 试听接回朗读
 python3 tools/test_blank_page.py      # 空白页回归
 python3 tools/test_shelf_batch.py     # 书架批量管理
 python3 tools/test_v312.py            # 书源芯片条 / 清空书源
@@ -196,7 +197,7 @@ JS 回调统一是 `window.__httpResult(id,json)`、`window.__cover(tag,dataUrl)
 
 各端差异见 `platforms/ios/README.md`、`platforms/harmony/README.md`。
 
-当前状态：Android 有可直接安装的包（自签名，v3.17 / versionCode 32）；iOS 需要 macOS + Xcode，免费 Apple ID 签名只有 7 天、
+当前状态：Android 有可直接安装的包（自签名，v3.18 / versionCode 33）；iOS 需要 macOS + Xcode，免费 Apple ID 签名只有 7 天、
 过期要重签，云主机没有 Xcode、本机是 Windows，所以没有现成 ipa；鸿蒙需要 AGC 个人实名认证 + 手机连电脑，
 在 DevEco「Project Structure → Signing Configs」自动生成证书后才能装真机——本机能编出 `entry-default-unsigned.hap`，但那个包装不上。
 

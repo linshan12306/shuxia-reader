@@ -1139,7 +1139,7 @@ var Reader = (function () {
   }
 
   /* ---------- 朗读（原生 TTS 逐段念，JS 控制队列） ---------- */
-  var tts = { on: false, paras: [], els: [], i: 0, cur: '', seq: 0 };
+  var tts = { on: false, paras: [], els: [], i: 0, cur: '', seq: 0, previewResume: false, savedIdx: 0 };
   function ttsBtn(on) {
     var b = $('rdTts');
     if (b) b.classList.toggle('on', !!on);
@@ -1147,6 +1147,7 @@ var Reader = (function () {
   function stopTts(silent) {
     tts.on = false;
     tts.paras = []; tts.els = []; tts.i = 0; tts.cur = '';
+    tts.previewResume = false;
     ttsBtn(false);
     nat('ttsStop');
     if (!silent) toast('已停止朗读');
@@ -1159,6 +1160,19 @@ var Reader = (function () {
     ttsBtn(true);
     startTtsChapter(true);
   }
+  /* 试听一句：朗读进行中会被原生 QUEUE_FLUSH 打断，所以先记住位置，试听完再接回去 */
+  function previewSpeak(text) {
+    if (!N() || !N().ttsSpeak) { toast('试听需要安装包运行（浏览器预览不支持）'); return; }
+    if (tts.on) {
+      tts.previewResume = true;
+      tts.savedIdx = tts.i;
+      tts.cur = '';          // 被打断那句的 onDone/onError 回调随之失效
+      nat('ttsStop');
+    }
+    tts.seq++;
+    nat('ttsSpeak', 'try' + tts.seq, text, Store.cfg.ttsRate || 1);
+  }
+
   /* 当前页第一个段落的下标：分页按列号算，滚动模式按纵向可见位置算 */
   function firstParaIndex(ps) {
     if (!ps || !ps.length) return 0;
@@ -1236,7 +1250,17 @@ var Reader = (function () {
   }
   if (typeof window !== 'undefined') {
     window.__ttsDone = function (id) {
-      if (!tts.on || String(id) !== tts.cur) return;
+      var sid = String(id);
+      if (sid.indexOf('try') === 0) {
+        // 试听念完：把刚才被打断的朗读接回来（从当时那段重念）
+        if (tts.previewResume && tts.on && tts.paras.length) {
+          tts.previewResume = false;
+          tts.i = Math.max(0, Math.min(tts.paras.length - 1, tts.savedIdx || 0));
+          speakNext();
+        }
+        return;
+      }
+      if (!tts.on || sid !== tts.cur) return;
       tts.i++;
       speakNext();
     };
@@ -1317,15 +1341,11 @@ var Reader = (function () {
         persist();
         if (N() && N().ttsSetVoice) nat('ttsSetVoice', name);
         mask.querySelectorAll('.tts-v').forEach(function (x) { x.classList.toggle('on', x === v); });
-        if (hasNative && N() && N().ttsSpeak) {
-          nat('ttsSpeak', 'try' + Date.now(), '这是当前音色的试听。', Store.cfg.ttsRate || 1);
-        }
+        if (hasNative) previewSpeak('这是当前音色的试听。');
         return;
       }
       if (e.target.closest('#tTry')) {
-        if (N() && N().ttsSpeak) {
-          nat('ttsSpeak', 'try' + Date.now(), '这一句用来试听当前引擎、音色和语速。', Store.cfg.ttsRate || 1);
-        }
+        previewSpeak('这一句用来试听当前引擎、音色和语速。');
         return;
       }
       if (e.target.closest('#tRe')) {

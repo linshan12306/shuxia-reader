@@ -135,43 +135,91 @@ var Source = (function () {
     };
   }
 
+  /* 目录分页用的 URL 拼装：已经有 ? 就用 & */
+  function withPage(u, n) {
+    u = String(u || '');
+    if (!u) return u;
+    return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'page=' + n;
+  }
+
   async function toc(src, bookUrl, book) {
-    // 目录可能是独立接口：优先用 ruleBookInfo.tocUrl（可用详情 JSON 渲染）
-    var target = bookUrl;
     var tocRule = ruleOf(src, 'ruleBookInfo', 'tocUrl');
-    if (tocRule) {
-      var cj = (book && book.__json) || null;
-      var rc = { doc: null, baseUrl: bookUrl, source: src, book: bookStub(src, book), json: cj, json2: cj };
-      var tu = Engine.render(tocRule, rc);
-      if (tu) target = Engine.abs(tu, bookUrl);
+    var cj = (book && book.__json) || null;
+    var cbase = { doc: null, baseUrl: bookUrl, source: src, book: bookStub(src, book), json: cj, json2: cj };
+    // 规则里写了 {{page}} 说明目录是分页接口，要一页页拉
+    var paged = !!(tocRule && /\{\{\s*page\s*\}\}/.test(String(tocRule)));
+
+    function pageUrl(n) {
+      var t = tocRule ? Engine.render(tocRule, Object.assign({}, cbase, { page: n })) : '';
+      if (!t) return n > 1 ? withPage(bookUrl, n) : bookUrl;
+      var abs = Engine.abs(t, bookUrl);
+      if (n > 1) {
+        var first = Engine.abs(Engine.render(tocRule, Object.assign({}, cbase, { page: 1 })) || '', bookUrl);
+        if (abs === first) abs = withPage(abs, n);    // 模板其实没用到 page
+      }
+      return abs;
     }
-    var res = await Engine.http(target, { headers: src.headers || {} });
-    if (!res.ok) throw new Error('目录 HTTP ' + res.status);
-    var doc = Engine.parse(res.body);
-    var baseUrl = res.url || target;
-    var c0 = { doc: doc, baseUrl: baseUrl, source: src, book: bookStub(src, book), json2: (book && book.__json) || null };
-    if (/^\s*[\[{]/.test(res.body)) c0.json = res.body;
 
-    var nodes = Engine.items(src.ruleToc.chapterList, doc, c0);
-    if (!nodes.length) throw new Error('目录为空（规则可能失效）');
+    async function parsePage(u) {
+      var res = await Engine.http(u, { headers: src.headers || {} });
+      if (!res.ok) return { ok: false, list: [], url: u };
+      var doc = Engine.parse(res.body);
+      var baseUrl = res.url || u;
+      var c0 = { doc: doc, baseUrl: baseUrl, source: src, book: bookStub(src, book), json2: (book && book.__json) || null };
+      if (/^\s*[\[{]/.test(res.body)) c0.json = res.body;
+      var nodes = Engine.items(src.ruleToc.chapterList, doc, c0);
+      var out = [];
+      nodes.forEach(function (n) {
+        var c = { doc: doc, baseUrl: baseUrl, source: src, book: c0.book, json2: c0.json2 || c0.json };
+        if (typeof n === 'string' && /^[\[{"]/.test(n)) c.json = n;
+        var name = Engine.first(src.ruleToc.chapterName, n, c);
+        var url = Engine.first(src.ruleToc.chapterUrl, n, c);
+        if (!name || !url) return;
+        out.push({ t: name.replace(/\s+/g, ' ').trim(), u: Engine.abs(url, baseUrl) });
+      });
+      return { ok: true, list: out, url: baseUrl };
+    }
 
-    var chapters = [];
-    nodes.forEach(function (n) {
-      var c = { doc: doc, baseUrl: baseUrl, source: src, book: c0.book, json2: c0.json2 || c0.json };
-      if (typeof n === 'string' && /^[\[{"]/.test(n)) c.json = n;
-      var name = Engine.first(src.ruleToc.chapterName, n, c);
-      var url = Engine.first(src.ruleToc.chapterUrl, n, c);
-      if (!name || !url) return;
-      chapters.push({ t: name.replace(/\s+/g, ' ').trim(), u: Engine.abs(url, baseUrl) });
-    });
+    function dedupe(arr) {
+      var seen = {}, list = [];
+      arr.forEach(function (ch) {
+        var k = ch.t + '|' + ch.u;
+        if (seen[k]) return;
+        seen[k] = 1;
+        list.push(ch);
+      });
+      return list;
+    }
 
-    var seen = {}, list = [];
-    chapters.forEach(function (ch) {
-      var k = ch.t + '|' + ch.u;
-      if (seen[k]) return;
-      seen[k] = 1;
-      list.push(ch);
-    });
+    var first = await parsePage(pageUrl(1));
+    if (!first.ok) throw new Error('目录 HTTP 失败');
+    if (!first.list.length) throw new Error('目录为空（规则可能失效）');
+    var list = dedupe(first.list);
+    var MAX_PAGES = 40;
+
+    if (paged) {
+      // 分页目录：一直往上翻，空页或没有新章节就停
+      for (var p = 2; p <= MAX_PAGES; p++) {
+        var r = await parsePage(pageUrl(p));
+        if (!r.ok || !r.list.length) break;
+        var n1 = list.length;
+        list = dedupe(list.concat(r.list));
+        if (list.length === n1) break;
+      }
+    } else if (list.length >= 900) {
+      // 单页目录却拿到接近整千的条数：多数站点在这里把目录截断了，
+      // 兜底试着加 ?page=2、3…（站点不认这个参数时内容重复，去重后没有新增就停）
+      var more = 0;
+      for (var q = 2; q <= MAX_PAGES; q++) {
+        var r2 = await parsePage(withPage(first.url, q));
+        if (!r2.ok || !r2.list.length) break;
+        var n2 = list.length;
+        list = dedupe(list.concat(r2.list));
+        if (list.length === n2) break;
+        more++;
+        if (more >= MAX_PAGES) break;
+      }
+    }
 
     // 倒序探测：前 40 章里「第N章」数字整体递减则翻转
     if (list.length > 6) {
