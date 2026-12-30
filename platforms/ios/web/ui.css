@@ -44,7 +44,7 @@ html, body {
   justify-content: flex-start;
   align-items: center;
   min-height: 0;
-  gap: 6px;
+  gap: 4px;
   padding: calc(env(safe-area-inset-top) + 12px) 12px 10px 16px;
 }
 .appbar h1 {
@@ -85,20 +85,28 @@ html, body {
 }
 .ibtn:active { background: rgba(0,0,0,.06); }
 .ibtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+/* 文字型按钮（Material TextButton）：无边框、无容器，只留中性色文字，按下才有浅灰底。
+   顶栏原来那一圈绿色/浅色圆底太抢眼，改成浅一档的中性色后与标题、图标同一层次 */
 .ibtn.txt {
-  width: auto; height: 36px;
-  padding: 0 14px;
-  border-radius: 18px;
-  background: var(--m-primary-dim);
-  color: var(--m-primary);
+  width: auto; height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--m-sub);
   font-size: 13.5px; font-weight: 600;
   white-space: nowrap; flex: 0 0 auto;
 }
-.ibtn.txt:active { background: #cfe0d8; }
+.ibtn.txt:active { background: rgba(127, 127, 127, .13); color: var(--m-text); }
+.ibtn.txt.danger-txt { color: #b4553f; }
 
-/* 主页面顶栏图标按钮：浅色圆底，层级分明不糊成一片 */
-.appbar .ibtn:not(.txt) { background: var(--m-surface2); }
-.appbar .ibtn:not(.txt):active { background: #e2ded4; transform: scale(.94); }
+/* v3.19 顶栏按钮去容器：原来三个浅色圆底挤在一起又大又重，
+   现在图标按钮只留图标（点按区仍是 34px），文字按钮只留字 */
+.appbar .ibtn { width: 34px; height: 34px; min-width: 34px; border-radius: 10px; }
+.appbar .ibtn svg { width: 19px; height: 19px; }
+.appbar .ibtn.txt { width: auto; min-width: 0; padding: 0 9px; }
+.appbar .ibtn:not(.txt) { background: transparent; }
+.appbar .ibtn:not(.txt):active { background: rgba(0, 0, 0, .07); transform: none; }
 /* 详情页顶栏返回箭头保持透明，贴合封面延伸背景 */
 .appbar.dt-bar .ibtn { background: transparent; }
 .appbar.dt-bar .ibtn:active { background: rgba(0,0,0,.06); transform: none; }
@@ -394,11 +402,19 @@ html, body {
 .btn {
   height: 42px; padding: 0 18px;
   border: 0; border-radius: 21px;
-  background: var(--m-primary); color: #fff;
+  background: #3a3733; color: #fff;
   font-size: 14px; font-weight: 600;
 }
-.btn.ghost { background: var(--m-surface2); color: var(--m-text); }
-.btn.gray { background: #ded9d0; color: #6c665d; }
+.btn.ghost { background: var(--m-surface2); color: var(--m-text); border: 0; }
+.btn.gray { background: #e9e6e0; color: #6a655d; }
+.btn-text {
+  height: 42px; padding: 0 12px;
+  border: 0; border-radius: 21px;
+  background: transparent; color: var(--m-sub);
+  font-size: 13.5px; font-weight: 600;
+}
+.btn-text:active { background: rgba(127, 127, 127, .10); color: var(--m-text); }
+.btn-text[disabled] { opacity: .5; }
 .btn.sm { height: 34px; padding: 0 14px; font-size: 13px; border-radius: 17px; }
 
 .hint { font-size: 12.5px; color: var(--m-sub); line-height: 1.8; }
@@ -535,15 +551,16 @@ html, body {
 .btn-row { display: flex; gap: 10px; padding: 2px 0 6px; }
 .btn-main {
   flex: 1.3; height: 46px; border: 0; border-radius: 23px;
-  background: var(--m-primary); color: #fff;
+  background: #3a3733; color: #fff;
   font-size: 15.5px; font-weight: 700;
 }
 .btn-main:active { filter: brightness(.94); }
 .btn-tonal {
   flex: 1; height: 46px; border: 0; border-radius: 23px;
-  background: var(--m-primary-dim); color: var(--m-primary);
+  background: transparent; color: var(--m-sub);
   font-size: 14px; font-weight: 600;
 }
+.btn-tonal:active { background: rgba(127, 127, 127, .12); color: var(--m-text); }
 .btn-tonal[disabled] { opacity: .62; }
 
 .err-box {
@@ -762,7 +779,9 @@ button { margin: 0; box-sizing: border-box; }
 /* 浮层关闭图标与文字按钮跟随阅读主题（夜间不再看不见 X / 白块按钮） */
 .mask.rd-mask .icon-btn, .mask.rd-mask .icon-btn.xclose { color: var(--m-text); }
 .mask.rd-mask[data-theme="night"] .ibtn.txt,
-.mask.rd-mask[data-theme="black"] .ibtn.txt { background: rgba(255,255,255,.14); }
+.mask.rd-mask[data-theme="black"] .ibtn.txt { background: transparent; color: rgba(255,255,255,.72); }
+.mask.rd-mask[data-theme="night"] .ibtn.txt:active,
+.mask.rd-mask[data-theme="black"] .ibtn.txt:active { background: rgba(255,255,255,.14); color: #fff; }
 .mask.rd-mask[data-theme="night"] .ibtn:active,
 .mask.rd-mask[data-theme="black"] .ibtn:active { background: rgba(255,255,255,.10); }
 

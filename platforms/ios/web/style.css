@@ -63,8 +63,8 @@ body.dark{ --bg:#141518; --card:#1e2025; --text:#d9d9dc; --sub:#7d8088; --line:#
 .btn{border:none;border-radius:10px;padding:10px 16px;font-size:14px;background:var(--accent);
   color:#fff;font-weight:600;cursor:pointer;}
 .btn:active{opacity:.8;}
-.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);}
-.btn.gray{background:var(--card);color:var(--text);border:1px solid var(--line);}
+.btn.ghost{background:transparent;color:var(--accent);border:none;}
+.btn.gray{background:var(--card);color:var(--text);border:none;}
 .btn.sm{padding:7px 12px;font-size:12.5px;border-radius:8px;}
 .btn:disabled{opacity:.45;}
 

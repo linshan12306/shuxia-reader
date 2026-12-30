@@ -588,7 +588,7 @@ var App = (function () {
         '<span class="spacer"></span>' +
         (books.length ? '<button class="ibtn" id="btnMore" title="更多">' + IC.more + '</button>' : '') +
         '<button class="ibtn" id="btnSearchTop" title="搜索">' + IC.search + '</button>' +
-        '<button class="ibtn" id="fab" title="添加">' + IC.plus + '</button></header>' +
+        '<button class="ibtn txt" id="fab" title="添加">添加</button></header>' +
       '<header class="appbar edit"><button class="ibtn txt" id="selExit">取消</button>' +
         '<span class="selcnt" id="selCnt">已选 0</span>' +
         '<span class="spacer"></span>' +
@@ -683,7 +683,7 @@ var App = (function () {
       '<div class="tile"><div class="ico">📚</div>' +
       '<div class="t"><b>书架</b><small>共 ' + cnt + ' 本 · 书源 ' + sc + ' 个</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.18 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.19 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -898,7 +898,7 @@ var App = (function () {
           } else if (a === 'about') {
             openMask('<div class="sheet"><header>关于书匣<span class="spacer"></span>' +
               '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-              '<div class="hint" style="padding:0 4px 10px">版本 3.18<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
+              '<div class="hint" style="padding:0 4px 10px">版本 3.19<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
               '书籍、进度、书源全部只存在本机。<br><br>' +
               '本应用仅用于阅读你有权访问的内容，请勿用于侵犯版权。</div></div></div>');
           }
@@ -2505,7 +2505,7 @@ var App = (function () {
         }).join('') : '') +
         (st.altLoading ? '<div class="hint" style="padding:6px 2px">正在搜索更多源…</div>'
           : (st.altSearched && !multi ? '<div class="hint" style="padding:6px 2px">没有找到其他可用书源，可在书源管理启用更多源</div>' : '')) +
-        (st.altLoading ? '' : '<button class="btn ghost" id="dtAltSearch" style="width:100%;margin-top:6px">' +
+        (st.altLoading ? '' : '<button class="btn-text" id="dtAltSearch" style="width:100%;margin-top:4px">' +
           (st.altSearched ? '重新搜索其他源' : '搜索其他源') + '</button>') +
         '</div>';
     }
