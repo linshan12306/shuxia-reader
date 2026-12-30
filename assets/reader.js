@@ -136,25 +136,34 @@ var Reader = (function () {
       '<div class="rd-bottom">' +
       '<div class="rd-progress"><input type="range" id="rdRange" min="0" max="1000" value="0">' +
       '<div class="lbl" id="rdPct">0%</div></div>' +
-      '<div class="rd-btns">' +
-      '<button id="rdToc" aria-label="目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg><span>目录</span></button>' +
-      '<div class="rd-chap">' +
-      '<button id="rdPrev" aria-label="上一章"><i>\u2039</i><span>上一章</span></button>' +
-      '<button id="rdNext" aria-label="下一章"><span>下一章</span><i>\u203a</i></button>' +
+      '<div class="rd-chapbar">' +
+      '<button id="rdPrev" class="ch-nav" aria-label="上一章">上一章</button>' +
+      '<button id="rdChapNow" class="ch-pill"><span id="rdChapTxt">第1章</span>' +
+      '<svg class="ch-alt" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11a4.5 4.5 0 0 1 4.5 4.5v1"/><path d="M20 20.6l2.2-2.3-2.2-2.3"/><path d="M4 15h9"/></svg></button>' +
+      '<button id="rdNext" class="ch-nav" aria-label="下一章">下一章</button>' +
       '</div>' +
-      '<span class="spacer"></span>' +
-      '<button id="rdTts" class="tts" aria-label="听书"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h3.5L13 20V4L7.5 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>' +
-      '<button id="rdSet" class="aa" aria-label="阅读设置">Aa</button>' +
-      '</div></div>';
+      '<div class="rd-bar">' +
+      '<button id="rdToc" class="rd-ico" aria-label="目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg><span>目录</span></button>' +
+      '<button id="rdMark2" class="rd-ico" aria-label="书签"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.4 5 5.5.8-4 3.9.95 5.5L12 17.1l-4.85 2.6.95-5.5-4-3.9 5.5-.8z"/></svg><span>书签</span></button>' +
+      '<button id="rdNight" class="rd-ico" aria-label="夜间"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.2 8.2 0 1 0 10.5 10.5z"/></svg><span>夜间</span></button>' +
+      '<button id="rdSet" class="rd-ico aa" aria-label="阅读设置"><b>Aa</b><span>设置</span></button>' +
+      '</div></div>' +
+      '<button id="rdTts" class="tts-fab" aria-label="听书"><b>听</b></button>';
     document.body.appendChild(root);
 
     $('rdBack').onclick = close;
     $('rdPrev').onclick = function () { go(st.idx - 1); };
     $('rdNext').onclick = function () { go(st.idx + 1); };
     $('rdToc').onclick = showToc;
+    $('rdChapNow').onclick = function (e) {
+      if (e.target.closest('.ch-alt')) { searchAlt(); return; }
+      showToc();
+    };
     $('rdSet').onclick = showSettings;
     $('rdFind').onclick = showFind;
     $('rdMark').onclick = toggleBookmark;
+    $('rdMark2').onclick = toggleBookmark;
+    $('rdNight').onclick = toggleNight;
     var ttsHold = 0, ttsHeld = false;
     var tb = $('rdTts');
     tb.addEventListener('pointerdown', function () {
@@ -170,7 +179,8 @@ var Reader = (function () {
       if (ttsHeld) { ttsHeld = false; return; }
       toggleTts();
     };
-    $('rdAlt').onclick = function () {
+    function searchAlt() {
+      if (!st.book) return;
       if (window.App && App.showAlt) App.showAlt(st.book, function () {
         // 换源完成：旧源的正文缓存和预取请求都作废
         st.gen++;
@@ -179,7 +189,8 @@ var Reader = (function () {
         st.chs = Store.chapters(st.book.id);
         load(Math.min(st.idx, st.chs.length - 1), 0);
       });
-    };
+    }
+    $('rdAlt').onclick = searchAlt;
 
     var sc = $('rdScroll');
     var raf = 0;
@@ -225,6 +236,7 @@ var Reader = (function () {
     root.addEventListener('click', function (e) {
       if (Date.now() < st.suppressClick) return;
       if (e.target.closest('.rd-top') || e.target.closest('.rd-bottom') ||
+        e.target.closest('.tts-fab') ||
         e.target.closest('.sheet') || e.target.closest('.mask') || e.target.closest('#rdPage') ||
         e.target.closest('#rdLoad')) return;
       var w = window.innerWidth, x = e.clientX, y = e.clientY;
@@ -309,6 +321,13 @@ var Reader = (function () {
       var t = '第 ' + (st.idx + 1) + '/' + o.n + ' 章 · 全书 ' + fmtPct(o.overall);
       if (isPaged()) t += ' · 本章 ' + (st.page + 1) + '/' + st.total + ' 页';
       pg.textContent = t;
+    }
+    var ct = $('rdChapTxt');
+    if (ct) {
+      var ch = st.chs[st.idx];
+      var name = (ch && ch.t) ? String(ch.t).replace(/\s+/g, ' ') : ('第 ' + (st.idx + 1) + ' 章');
+      if (name.length > 16) name = name.slice(0, 16) + '\u2026';
+      ct.textContent = name;
     }
     if (lbl) lbl.textContent = fmtPct(o.overall);
     if (range && document.activeElement !== range) range.value = Math.round(o.overall * 1000);
@@ -424,6 +443,7 @@ var Reader = (function () {
   }
 
   function applyStyle() {
+    syncNightBtn();
     if (!root) return;
     var ratio = currentRatio();
     if (isPaged()) layoutPage(ratio);
@@ -808,27 +828,32 @@ var Reader = (function () {
       '<div class="toc-search"><input class="input" id="tocQ" placeholder="搜索章节名"></div>' +
       '<div class="body" id="tocBody"><div id="tocList">' + items +
       '<div class="toc-none" id="tocNone">没有匹配的章节</div></div></div>' +
-      '<div class="toc-foot"><button id="tocMarks" class="tk">书签 · ' +
-      Store.bookmarks().filter(function (x) { return x.bid === bid; }).length + '</button>' +
-      '<button id="tocCache" class="tk' + (off && off.all ? ' done' : '') + '">' + foot + '</button></div></div>';
+      '<div class="toc-foot"><span class="toc-meta" id="tocMeta">' + st.chs.length + ' 章' +
+      (off && off.all ? ' · 已全部缓存' : (off && off.running ? ' · ' + foot : '')) + '</span></div></div>';
     mask = openRdMask(tocHtml, 'toc-drawer');
 
     /* 已缓存章节：一次查完，逐项打上「已缓存」小标 */
     if (bid && typeof Cache !== 'undefined' && Cache.chapter && Cache.chapter.keysOf) {
       Cache.chapter.keysOf(bid).then(function (list) {
         if (!mask.parentNode) return;
+        var num = 0;
         (list || []).forEach(function (i) {
-          cached[i] = 1;
+          cached[i] = 1; num++;
           var el = mask.querySelector('.tc-ok[data-ok="' + i + '"]');
           if (el) { el.textContent = '已缓存'; el.classList.add('on'); }
         });
+        var meta = mask.querySelector('#tocMeta');
+        if (meta && num) {
+          var base = st.chs.length + ' 章 · 已缓存 ' + num + ' 章';
+          meta.textContent = (num >= st.chs.length) ? st.chs.length + ' 章 · 已全部缓存' : base;
+        }
       }).catch(function () {});
     }
 
     mask.addEventListener('click', function (e) {
       if (e.target.closest('[data-close]')) { hideRdMask(mask); return; }
       if (e.target === mask) { hideRdMask(mask); return; }
-      if (e.target.closest('#tocMarks')) { hideRdMask(mask); showMarks(); return; }
+      if (e.target.closest('#tocMarks')) { hideRdMask(mask); showMarks(); return; }  /* 入口现在在底栏「书签」 */
       var btn = e.target.closest('#tocCache');
       if (btn) {
         if (!bid) return;
@@ -836,6 +861,8 @@ var Reader = (function () {
         if (window.App && App.toggleCache) {
           App.toggleCache(bid, function (txt) {
             btn.textContent = txt;
+            var meta = mask.querySelector('#tocMeta');
+            if (meta) meta.textContent = st.chs.length + ' 章 · ' + (/^已/.test(txt) ? '已全部缓存' : txt);
             if (/^已/.test(txt)) btn.classList.add('done');
           });
         }
@@ -1144,7 +1171,19 @@ var Reader = (function () {
     var b = $('rdTts');
     if (b) b.classList.toggle('on', !!on);
   }
+  /* 正在朗读的那一段加高亮（和正文里其他段落区分开） */
+  var speakEl = null;
+  function markSpeaking(el) {
+    if (speakEl && speakEl !== el) speakEl.classList.remove('tts-read');
+    speakEl = el || null;
+    if (speakEl) speakEl.classList.add('tts-read');
+  }
+  function clearSpeaking() {
+    if (speakEl) speakEl.classList.remove('tts-read');
+    speakEl = null;
+  }
   function stopTts(silent) {
+    clearSpeaking();
     tts.on = false;
     tts.paras = []; tts.els = []; tts.i = 0; tts.cur = '';
     tts.previewResume = false;
@@ -1206,6 +1245,7 @@ var Reader = (function () {
       if (t && t.length > 1) { arr.push(t); els.push(p); }
     });
     if (!arr.length) { stopTts(true); toast('本章暂无正文'); return; }
+    clearSpeaking();
     tts.paras = arr;
     tts.els = els;
     var start = 0;
@@ -1234,6 +1274,7 @@ var Reader = (function () {
     tts.seq++;
     tts.cur = 'u' + tts.seq;
     var el = tts.els && tts.els[tts.i];
+    markSpeaking(el);
     if (!isPaged()) {
       // 滚动模式：把当前段滚到屏幕中间
       if (el) { try { el.scrollIntoView({ block: 'center' }); } catch (e) {} }
@@ -1421,6 +1462,23 @@ var Reader = (function () {
     };
   }
 
+  /* ---------- 夜间模式一键切换（底部「夜间」图标） ---------- */
+  function isNight() {
+    var t = (Store.cfg && Store.cfg.theme) || 'light';
+    return t === 'night' || t === 'black';
+  }
+  function syncNightBtn() {
+    var b = $('rdNight');
+    if (b) b.classList.toggle('on', isNight());
+  }
+  function toggleNight() {
+    Store.cfg.theme = isNight() ? 'light' : 'night';
+    Store.saveCfg();
+    applyStyle();
+    syncNightBtn();
+    toast(isNight() ? '夜间模式：开' : '夜间模式：关');
+  }
+
   /* ---------- 阅读设置 ---------- */
   function showSettings() {
     var mask;
@@ -1450,7 +1508,8 @@ var Reader = (function () {
       '<span class="v" id="vBri">' + ((c.brightness || 0) <= 0.02 ? '跟随' : Math.round(c.brightness * 100) + '%') + '</span></div>' +
       '<div class="slider-row"><label>语速</label><input type="range" id="sRate" min="5" max="20" value="' + Math.round((c.ttsRate || 1) * 10) + '">' +
       '<span class="v" id="vRate">' + (c.ttsRate || 1).toFixed(1) + '</span></div>' +
-      '<button class="btn gray" id="sTts" style="width:100%;margin:2px 0 4px">听书：引擎与音色 \u203a</button>' +
+      '<div class="set-grid"><button class="btn gray" id="sTts">听书：引擎与音色 \u203a</button>' +
+      '<button class="btn gray" id="sCache">缓存全书</button></div>' +
       '<div class="hr"></div><div style="font-size:12.5px;color:var(--sub);margin-bottom:6px">背景</div>' +
       '<div class="swatches">' + sw + '</div>' +
       '<div class="hr"></div><div class="set-grid"><button class="btn gray" id="sIndent">首行缩进：' +
@@ -1466,8 +1525,8 @@ var Reader = (function () {
 
     mask.addEventListener('click', function (e) {
       if (e.target === mask || e.target.closest('[data-close]')) { hideRdMask(mask); return; }
-      if (e.target.closest('#tocCache')) {
-        var btn = e.target.closest('#tocCache');
+      if (e.target.closest('#sCache')) {
+        var btn = e.target.closest('#sCache');
         if (!st.book) return;
         if (window.App && App.toggleCache) {
           App.toggleCache(st.book.id, function (txt) { btn.textContent = txt; });
