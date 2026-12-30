@@ -1073,3 +1073,102 @@ button { margin: 0; box-sizing: border-box; }
 }
 .tts-sheet .set-grid { display: flex; gap: 8px; }
 .tts-sheet .set-grid .btn { flex: 1 1 0; }
+
+/* ============ v3.21 阅读页底部：章节排 + 图标排 ============
+   第一排：上一章 ｜ 当前章胶囊（点开目录，右侧 ⟳ 换源）｜ 下一章
+   第二排：目录 / 听书 / 书签 / 夜间 / 设置 五个图标（图标上、小字下） */
+.rd-bottom { padding: 6px 10px calc(env(safe-area-inset-bottom) + 6px); }
+.rd-bottom .rd-chapbar { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.rd-bottom .ch-nav {
+  flex: 0 0 auto; font-size: 12.5px; padding: 8px 9px; border-radius: 10px;
+  background: transparent; color: rgba(255, 255, 255, .7);
+}
+.rd-bottom .ch-nav:active { background: rgba(255, 255, 255, .12); color: #fff; }
+.rd-bottom .ch-pill {
+  flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 11px 0 15px;
+  display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  border-radius: 18px; background: rgba(255, 255, 255, .09);
+  color: rgba(255, 255, 255, .92); font-size: 12.5px;
+}
+.rd-bottom .ch-pill #rdChapTxt {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.rd-bottom .ch-pill .ch-alt {
+  flex: 0 0 auto; width: 17px; height: 17px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .8;
+}
+.rd-bottom .ch-pill:active { background: rgba(255, 255, 255, .16); }
+
+.rd-bottom .rd-bar { display: flex; align-items: stretch; margin-top: 3px; }
+.rd-bottom .rd-bar .rd-ico {
+  flex: 1 1 0; width: auto; height: auto; padding: 6px 0 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  border-radius: 12px; background: transparent;
+  color: rgba(255, 255, 255, .62); font-size: 10.5px; line-height: 1;
+}
+.rd-bottom .rd-bar .rd-ico svg {
+  width: 21px; height: 21px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.rd-bottom .rd-bar .rd-ico b {
+  font-size: 15px; font-weight: 600; line-height: 21px; letter-spacing: .4px;
+}
+.rd-bottom .rd-bar .rd-ico:active { background: rgba(255, 255, 255, .10); }
+.rd-bottom .rd-bar .rd-ico.on,
+.rd-bottom .rd-bar #rdTts.on {
+  width: auto; height: auto;
+  color: #7fc3ac; background: rgba(127, 195, 172, .14);
+}
+
+/* 听书时高亮正在念的那一段 */
+#rdText p.tts-read {
+  background: rgba(124, 106, 188, .24);
+  border-radius: 4px;
+  -webkit-box-decoration-break: clone;
+}
+[data-theme="night"] #rdText p.tts-read,
+[data-theme="black"] #rdText p.tts-read { background: rgba(160, 146, 220, .26); }
+
+/* 目录抽屉底部：一行小字 + 两个文字入口（不再用大胶囊） */
+.mask.toc-drawer .toc-foot { display: flex; align-items: center; gap: 12px; }
+.mask.toc-drawer .toc-foot .toc-meta {
+  flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--m-sub);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mask.toc-drawer .toc-foot .toc-link {
+  flex: 0 0 auto; border: 0; background: transparent; padding: 4px 0;
+  font-size: 12.5px; color: var(--m-primary);
+}
+.mask.toc-drawer .toc-foot .toc-link:active { opacity: .6; }
+.mask.toc-drawer .toc-foot .toc-link.done { color: var(--m-sub); }
+
+/* 听书：右下角圆形浮动按钮（朗读中变绿），调出工具栏时自动上移让位 */
+#reader .tts-fab {
+  position: absolute; right: 12px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: 48px; height: 48px; border-radius: 50%; z-index: 6;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(42, 40, 37, .6); color: #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .22);
+  transition: bottom .22s ease, background .18s ease;
+}
+#reader .tts-fab b { font-size: 17px; font-weight: 600; line-height: 1; }
+#reader .tts-fab:active { filter: brightness(1.15); }
+#reader .tts-fab.on { background: #2f6b5b; }
+#reader.ui-on .tts-fab {
+  bottom: calc(142px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 底栏细节：毛玻璃遮住穿透的正文，进度条收细、不再显示重复百分比 */
+.rd-top, .rd-bottom {
+  background: rgba(22, 21, 19, .93);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.rd-bottom .rd-progress .lbl { display: none; }
+.rd-bottom .rd-progress input[type=range] { height: 18px; }
+.rd-bottom .rd-progress input[type=range]::-webkit-slider-runnable-track { height: 2px; }
+.rd-bottom .rd-progress input[type=range]::-webkit-slider-thumb {
+  width: 12px; height: 12px; margin-top: -5px;
+}
