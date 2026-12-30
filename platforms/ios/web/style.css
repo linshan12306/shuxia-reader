@@ -123,7 +123,7 @@ textarea.input{min-height:120px;resize:vertical;line-height:1.5;}
   transition:transform .22s ease, opacity .22s;z-index:5;}
 .rd-top{top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;display:flex;align-items:center;gap:8px;
   transform:translateY(-110%);}
-.rd-bottom{bottom:0;padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);
+.rd-bottom{bottom:0;padding:8px 14px calc(env(safe-area-inset-bottom) + 8px);
   transform:translateY(110%);}
 #reader.ui-on .rd-top,#reader.ui-on .rd-bottom{transform:none;}
 .rd-top .ttl{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

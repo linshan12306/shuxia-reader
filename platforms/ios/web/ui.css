@@ -842,10 +842,34 @@ button { margin: 0; box-sizing: border-box; }
   border-top: 1px solid var(--m-line);
 }
 
-/* 阅读器底部工具条：上一章 / 目录 / 下一章 居中，Aa 靠右（对齐主流阅读器） */
-.rd-btns { justify-content: flex-start; gap: 4px; margin-top: 6px; }
-.rd-btns button { font-size: 13.5px; padding: 9px 12px; }
+/* ============ v3.17 阅读器底部工具条 ============
+   三层分区：①目录（独立靠左） ②上一章/下一章（成对胶囊） ③听书 / Aa（靠右）
+   目录不再夹在章节按钮中间；章节按钮用 ‹ › 箭头提示方向 */
+.rd-btns { justify-content: flex-start; gap: 8px; margin-top: 8px; }
 .rd-btns .spacer { flex: 1; }
+.rd-btns #rdToc {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12.5px; padding: 7px 11px; border-radius: 11px;
+  background: rgba(255, 255, 255, .09); color: rgba(255, 255, 255, .9);
+}
+.rd-btns #rdToc svg {
+  width: 15px; height: 15px; fill: none; stroke: currentColor;
+  stroke-width: 1.9; stroke-linecap: round;
+}
+.rd-btns .rd-chap {
+  display: inline-flex; align-items: stretch;
+  border-radius: 11px; overflow: hidden; background: rgba(255, 255, 255, .09);
+}
+.rd-btns .rd-chap button {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 12.5px; padding: 7px 10px; border-radius: 0;
+  color: rgba(255, 255, 255, .9);
+}
+.rd-btns .rd-chap button + button { box-shadow: inset 1px 0 0 rgba(255, 255, 255, .15); }
+.rd-btns .rd-chap button:active { background: rgba(255, 255, 255, .14); }
+.rd-btns .rd-chap i { font-style: normal; font-size: 15px; line-height: 1; opacity: .65; }
+.rd-btns .rd-chap button i:first-child { margin-right: 1px; }
+.rd-btns .rd-chap button i:last-child { margin-left: 1px; }
 .rd-btns #rdSet.aa { font-size: 15px; font-weight: 600; letter-spacing: .5px; }
 
 /* ================= v3.11 新功能样式 ================= */
@@ -1020,3 +1044,32 @@ button { margin: 0; box-sizing: border-box; }
 }
 .src-tag.ok { background: rgba(47, 107, 91, .12); color: var(--m-primary); }
 .src-tag.warn { background: rgba(192, 73, 43, .12); color: #c0492b; }
+
+
+/* ================= v3.17 听书面板 ================= */
+.tts-sheet .tts-lab { font-size: 12.5px; color: var(--m-sub); margin: 14px 0 6px; }
+.tts-sheet .tts-select {
+  width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 13.5px;
+  border: 1px solid var(--m-line); background: var(--m-surface2); color: var(--m-text);
+  -webkit-appearance: none; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 17px) calc(50% - 2px), calc(100% - 12px) calc(50% - 2px);
+  background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+}
+.tts-sheet .tts-voices { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
+.tts-sheet .tts-v {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border-radius: 10px; font-size: 13px; text-align: left;
+  border: 1px solid var(--m-line); background: var(--m-surface2); color: var(--m-text);
+}
+.tts-sheet .tts-v span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tts-sheet .tts-v i { font-style: normal; opacity: 0; color: var(--m-primary); }
+.tts-sheet .tts-v.on { border-color: var(--m-primary); color: var(--m-primary); }
+.tts-sheet .tts-v.on i { opacity: 1; }
+.tts-sheet .tts-empty { font-size: 12.5px; color: var(--m-sub); line-height: 1.6; padding: 10px 2px; }
+.tts-sheet .tts-tip {
+  margin-top: 12px; font-size: 12px; line-height: 1.7; color: var(--m-sub);
+  background: rgba(127, 127, 127, .10); border-radius: 10px; padding: 10px 12px;
+}
+.tts-sheet .set-grid { display: flex; gap: 8px; }
+.tts-sheet .set-grid .btn { flex: 1 1 0; }

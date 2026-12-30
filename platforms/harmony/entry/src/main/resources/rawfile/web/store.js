@@ -66,6 +66,9 @@ var Store = (function () {
     shelfSort: 'read',     // read=最近阅读 / added=加入时间 / title=书名 / manual=手动
     brightness: 0,         // 0=跟随系统，0.1~1=自定义
     ttsRate: 1,            // 朗读语速
+    ttsPitch: 1,           // 朗读音调 0.6~1.6
+    ttsEngine: '',         // 朗读引擎包名，空=系统默认
+    ttsVoice: '',          // 音色名，空=引擎默认
     keyTurn: true          // 音量键翻页
   }, get(K.C, {}));
 

@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.view.View;
@@ -41,6 +42,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.Locale;
 import java.util.zip.GZIPInputStream;
+import org.json.JSONArray;
 
 public class MainActivity extends Activity {
 
@@ -57,6 +59,9 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private volatile boolean ttsReady = false;
     private float ttsRate = 1f;
+    private float ttsPitch = 1f;
+    private String ttsEnginePkg = null;    // null = 系统默认引擎
+    private String ttsVoiceName = null;    // null = 引擎默认音色
     private float wantBrightness = -1f;   // -1 = 跟随系统
 
     @Override
@@ -118,11 +123,15 @@ public class MainActivity extends Activity {
 
     /* ---------- v3.11 朗读：原生 TTS 逐段念，队列由 JS 控制 ---------- */
     private void initTts() {
-        tts = new TextToSpeech(this, status -> {
+        if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Throwable ignored) {} tts = null; }
+        ttsReady = false;
+        TextToSpeech.OnInitListener listener = status -> {
             ttsReady = status == TextToSpeech.SUCCESS;
             if (ttsReady) {
-                tts.setLanguage(Locale.CHINA);
+                try { tts.setLanguage(Locale.CHINA); } catch (Throwable ignored) {}
                 tts.setSpeechRate(ttsRate);
+                try { tts.setPitch(ttsPitch); } catch (Throwable ignored) {}
+                applyVoice();
                 tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
                     @Override public void onStart(String id) {}
                     @Override public void onDone(String id) { js("window.__ttsDone&&window.__ttsDone(" + JSONObject.quote(id) + ");"); }
@@ -130,7 +139,20 @@ public class MainActivity extends Activity {
                 });
             }
             js("window.__ttsReady&&window.__ttsReady(" + ttsReady + ");");
-        });
+        };
+        // 选过第三方引擎就用三参构造指定它，否则交给系统默认
+        if (ttsEnginePkg == null) tts = new TextToSpeech(this, listener);
+        else tts = new TextToSpeech(this, listener, ttsEnginePkg);
+    }
+
+    /* 按名字挑音色；名字失效就退回引擎默认（不报错） */
+    private void applyVoice() {
+        if (tts == null || ttsVoiceName == null) return;
+        try {
+            for (Voice v : tts.getVoices()) {
+                if (v != null && ttsVoiceName.equals(v.getName())) { tts.setVoice(v); return; }
+            }
+        } catch (Throwable ignored) {}
     }
 
     /* ---------- v3.11 亮度：只改本 Activity 的窗口亮度，不动系统设置 ---------- */
@@ -298,6 +320,7 @@ public class MainActivity extends Activity {
             ui.post(() -> {
                 if (!ttsReady) { js("window.__ttsDone&&window.__ttsDone(" + JSONObject.quote(id) + ");"); return; }
                 tts.setSpeechRate(ttsRate);
+                try { tts.setPitch(ttsPitch); } catch (Throwable ignored) {}
                 tts.speak(text == null ? "" : text, TextToSpeech.QUEUE_FLUSH, null, id);
             });
         }
@@ -306,6 +329,65 @@ public class MainActivity extends Activity {
         public void ttsStop() {
             if (tts == null) return;
             ui.post(() -> { try { tts.stop(); } catch (Throwable ignored) {} });
+        }
+
+        /* 系统里装了哪些 TTS 引擎（含第三方朗读软件），返回 [{pkg,label}] */
+        @JavascriptInterface
+        public String ttsEngines() {
+            JSONArray arr = new JSONArray();
+            TextToSpeech t = tts;
+            if (t == null) return arr.toString();
+            try {
+                for (TextToSpeech.EngineInfo e : t.getEngines()) {
+                    JSONObject o = new JSONObject();
+                    o.put("pkg", e.name);
+                    o.put("label", e.label == null ? e.name : e.label);
+                    arr.put(o);
+                }
+            } catch (Throwable ignored) {}
+            return arr.toString();
+        }
+
+        /* 切换引擎：传空串回到系统默认。重建是异步的，完成后照常回调 __ttsReady */
+        @JavascriptInterface
+        public void ttsSetEngine(final String pkg) {
+            ttsEnginePkg = (pkg == null || pkg.isEmpty()) ? null : pkg;
+            ttsVoiceName = null;
+            ui.post(MainActivity.this::initTts);
+        }
+
+        /* 当前引擎里的中文音色（有的引擎一个都没有，返回空数组） */
+        @JavascriptInterface
+        public String ttsVoices() {
+            JSONArray arr = new JSONArray();
+            if (tts == null) return arr.toString();
+            try {
+                for (Voice v : tts.getVoices()) {
+                    if (v == null) continue;
+                    Locale l = v.getLocale();
+                    if (l == null || !"zh".equals(l.getLanguage())) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("name", v.getName());
+                    String label = l.getDisplayName();
+                    if (v.getQuality() >= 400) label = label + " · 高保真";
+                    o.put("label", label);
+                    o.put("quality", v.getQuality());
+                    arr.put(o);
+                }
+            } catch (Throwable ignored) {}
+            return arr.toString();
+        }
+
+        @JavascriptInterface
+        public void ttsSetVoice(final String name) {
+            ttsVoiceName = (name == null || name.isEmpty()) ? null : name;
+            ui.post(MainActivity.this::applyVoice);
+        }
+
+        @JavascriptInterface
+        public void ttsSetPitch(final float p) {
+            ttsPitch = Math.max(0.4f, Math.min(2f, p <= 0 ? 1f : p));
+            ui.post(() -> { try { if (tts != null) tts.setPitch(ttsPitch); } catch (Throwable ignored) {} });
         }
 
         @JavascriptInterface
