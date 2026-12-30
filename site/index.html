@@ -83,7 +83,7 @@
   ol.steps b{display:block; font-size:14.5px; margin:2px 0 3px}
   ol.steps p{margin:0; font-size:13.5px; color:#57534a}
   code{background:#efeade; border-radius:6px; padding:1px 6px; font-size:12.5px;
-    font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace; word-break:break-word; overflow-wrap:anywhere}
   /* ---------- 表格 ---------- */
   table{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line);
     border-radius:14px; overflow:hidden; font-size:13.5px}
@@ -173,7 +173,7 @@
   <p class="sub">第一次打开书架是空的，因为书要你自己导进来。</p>
   <ol class="steps">
     <li><b>装 App</b><p>点上面的下载按钮，浏览器提示「未知来源」时选继续/允许即可（自签名包，不进应用商店）。装完图标叫「书匣」。</p></li>
-    <li><b>导一个书源</b><p>打开 App → 底部「搜索」→ 右上角「书源」→ 用「导入」粘贴书源 JSON → 确认。书源是形如 <code>{"name":"…","searchUrl":"…","ruleSearch":{…}}</code> 的 JSON，网上找的源文件直接粘即可。</p></li>
+    <li><b>导一个书源</b><p>打开 App → 底部「搜索」→ 右上角「书源」→ 用「导入」粘贴书源 JSON → 确认。书源是 JSON 文件，里面写着站点地址（<code>bookSourceUrl</code>）、搜索规则（<code>ruleSearch</code>）之类的字段；网上找到的源文件整段粘进来就行。</p></li>
     <li><b>找书并加入书架</b><p>「搜索」里输书名（会同时问所有启用的源），或在「发现」里点分类浏览。进详情页点「加入书架」。</p></li>
     <li><b>开始读</b><p>点书封进入阅读：左右滑动或点两侧翻页；点中间调出工具栏（目录 / 字号 / 亮度 / 换源 / 缓存）；长按选中正文出「摘录 / 复制」。</p></li>
     <li><b>先备份一次</b><p>「设置 → 备份与恢复 → 导出」，得到一个 JSON 文件存到网盘。换手机或重装前先导，卸载后本地数据会一起消失。</p></li>
