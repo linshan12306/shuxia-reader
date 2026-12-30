@@ -103,4 +103,12 @@
   };
 
   console.log('书匣 web · 浏览器兜底桥已启用（抓书受跨域限制）');
+
+  /* 首次进来提示一次：网页版能看能用，但在线抓书受浏览器跨域限制 */
+  try {
+    if (!localStorage.getItem('sx_web_tip')) {
+      localStorage.setItem('sx_web_tip', '1');
+      setTimeout(function () { toast('网页预览版：在线抓书受跨域限制，导入本地 TXT 可正常读'); }, 900);
+    }
+  } catch (e) {}
 })();

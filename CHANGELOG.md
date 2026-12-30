@@ -1,5 +1,11 @@
 # 更新记录
 
+## v3.15-web 预览
+- 新增 `assets/native-web.js`：浏览器里没有原生桥时自动兜底（fetch 代替 `Native.http`、FileReader 出 dataURL 喂封面、语音合成代替系统 TTS、备份走浏览器下载）
+- `index.html` 里按 `window.Native` 是否存在决定加载，App 内不加载该文件，行为不变
+- 空书架时顶栏副标题（本数）为空不再留一个空胶囊
+- 支持公网静态托管预览：GitHub Pages `https://linshan12306.github.io/shuxia-reader/`；在线抓书受浏览器跨域限制，导入本地 TXT 与其余界面功能可正常使用
+
 ## v3.15
 - 顶栏重排：书架页把排序/视图/管理收进右上「更多」菜单，顶栏只留标题、本数与「更多/搜索/添加」
 - 图标按钮加浅色圆底、文字按钮胶囊化，标题字号收敛（26→22），层次更清晰

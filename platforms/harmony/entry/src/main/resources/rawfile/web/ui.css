@@ -68,6 +68,8 @@ html, body {
   flex: 0 0 auto;
   line-height: 1.5;
 }
+/* 空态的副标题不该留下一个空的胶囊底 */
+.appbar .sub:empty { display: none; }
 .spacer { flex: 1 1 auto; min-width: 2px; }
 .ibtn {
   width: 38px; height: 38px;

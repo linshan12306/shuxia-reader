@@ -1,5 +1,7 @@
 # 书匣 · 源码结构与本地调试
 
+在线预览（H5，浏览器直接打开）：https://linshan12306.github.io/shuxia-reader/
+
 纯本地 Android WebView 壳：`MainActivity` 只负责一个全屏 WebView + 一个 `Native` JS Bridge（发 HTTP、拉封面、存文件），
 界面和逻辑全在 `assets/` 里的原生 JS + CSS，没有构建步骤、没有 npm 依赖。
 
