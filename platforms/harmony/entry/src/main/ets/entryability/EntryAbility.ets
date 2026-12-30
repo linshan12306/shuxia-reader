@@ -1,6 +1,7 @@
 import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { webview } from '@kit.ArkWeb';
 
 const TAG = 'Shuxia';
 
@@ -10,6 +11,12 @@ export default class EntryAbility extends UIAbility {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
     } catch (e) {
       hilog.warn(0x0000, TAG, 'setColorMode failed');
+    }
+    // 自用包：打开 ArkWeb 远程调试，Windows 上 Chrome 打开 chrome://inspect 即可看到本页 DOM/Console
+    try {
+      webview.WebviewController.setWebDebuggingAccess(true);
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'setWebDebuggingAccess failed');
     }
     hilog.info(0x0000, TAG, 'onCreate');
   }
