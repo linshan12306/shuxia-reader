@@ -12,6 +12,8 @@
 <div id="app"></div>
 <nav id="tabbar"></nav>
 <div id="toast"></div>
+<!-- 浏览器里没有原生桥：自动加载 native-web.js 兜底；App 内 window.Native 已存在，不会加载 -->
+<script>if(!window.Native){document.write('<scr'+'ipt src="native-web.js"><\/scr'+'ipt>')}</script>
 <script src="engine.js"></script>
 <script src="sources.js"></script>
 <script src="store.js"></script>
