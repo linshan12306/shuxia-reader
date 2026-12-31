@@ -1,5 +1,13 @@
 # 更新记录
 
+## 工程规范：AGENTS.md + 发版脚本（不涉及 App 行为）
+- 新增 `AGENTS.md`：把这一路定下来的规矩写成可执行规范——不可协商项（不引框架/不做内置源/不改按钮层级…）、改前端走热更 vs 改 Java 出 APK 的决策树、分支与提交格式、提交前的代码审查清单、三层回归门禁（新功能必须带脚本、修 bug 必须能反向验证）、发布与打 tag 规则、交付规范、UI 基线与尺寸、热更约束、已验证做不通的清单
+- 新增 `scripts/bump.py`：一条命令改七处版本号（AndroidManifest / build.sh / 鸿蒙 app.json5 / iOS Info.plist / NativeBridge.ets / app.js 两处 / site 三处），改完自查残留；顺手把 iOS `CFBundleVersion` 从 31 对齐到 39
+- 新增 `scripts/check.sh`：串跑 `tools/test_*.py`，按退出码汇总「N/M 通过」，失败打印尾部日志；支持 `--fast` 与文件名过滤
+- 新增 `scripts/release.sh`：`hot` 一条命令发网页包（打包→发站→提交推送），`apk 3.25 40` 走完整发版（改版本号→同步→打包→发站→合 main→打 tag→Release）
+- 修正 `tools/test_blank_page.py` 的过时断言：v3.22 起空章提示走 `#rdLoad`（文案「这一章没取到正文…点此重试」），原断言只认 `#rdText` 里的「本章暂无正文」；改成两者任一即通过，回归恢复全绿
+- README 顶部指向 `AGENTS.md`，§六 补 `check.sh` 用法
+
 ## 网页包 3.24.2（热更，APK 仍是 v3.24）
 - 修：音量键翻页不再顺带唤出工具栏。原先 `__rdKey` 末尾调了 `toggleUI(true)`，按一次音量键就把底栏（含设置）弹一次
 - 音量键现在只做翻页：工具栏处于隐藏状态时保持隐藏，处于显示状态时也不会把它关掉

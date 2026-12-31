@@ -2,6 +2,8 @@
 
 **下载页（安装包 + 使用说明 + 在线预览）：<https://linshan12306.github.io/shuxia-reader/>**
 
+> **要给 agent（或接手的自己）看的作业规范在 [`AGENTS.md`](AGENTS.md)**：能改什么、不能碰什么、审查清单、回归门禁、发版与打 tag 流程。
+
 **H5 在线预览（浏览器直开）：<https://linshan12306.github.io/shuxia-reader/web/>**（受跨域限制，只能看界面、读本地 TXT，抓书请用 APK）
 
 纯本地三端 WebView 壳：`MainActivity` 只负责一个全屏 WebView + 一个 `Native` JS Bridge（发 HTTP、拉封面、存文件），
@@ -201,6 +203,15 @@ python3 tools/test_v312.py            # 书源芯片条 / 清空书源
 python3 tools/test_v313.py            # 发现页空态诊断 / 书源来源标注
 ```
 
+也可以一条命令串起来跑（按退出码汇总，失败会把最后几行日志打出来）：
+
+```bash
+cd /home/user/Doubao/chats/38461822363578882/novel-app
+bash scripts/check.sh          # 全跑
+bash scripts/check.sh --fast   # 核心 5 个
+bash scripts/check.sh hot      # 按文件名过滤
+```
+
 每个脚本自己起静态服务器和假书源（端口 879x/89xx），跑完打印 `PASS/FAIL` 行和 `RESULT ALL PASS`，
 截图写到 `预览图/`。脚本依赖 `playwright` + 本机 Chromium（`/usr/local/bin/chromium`）。
 
@@ -247,5 +258,7 @@ JS 回调统一是 `window.__httpResult(id,json)`、`window.__cover(tag,dataUrl)
 
 发版流程：`feature/*` → `develop` 验证 → 合入 `main` → `git tag vX.Y` → `bash build.sh` 出包 →
 `gh release create vX.Y ./书匣-vX.Y.apk` → `bash scripts/deploy_pages.sh` 更新下载页。
+这些步骤已经串成脚本：`bash scripts/release.sh apk 3.25 40 "说明"`（改版本号→同步→打包→发站→提交→合 main→打 tag→Release）；
+只改前端则 `bash scripts/release.sh hot`（网页包，不打 tag）。
 安装包有两个落地处：Pages 的 `/download/`（国内打开快）与 GitHub Release（备援），版本要一致。
 构建产物（`build/`、`*.apk`、`*.jks`）均不入库；跨机器打包要把 `build/ks.jks` 带走，否则覆盖安装会签名冲突。
