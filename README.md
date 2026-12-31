@@ -2,6 +2,8 @@
 
 **下载页（安装包 + 使用说明 + 在线预览）：<https://linshan12306.github.io/shuxia-reader/>**
 
+**H5 在线预览（浏览器直开）：<https://linshan12306.github.io/shuxia-reader/web/>**（受跨域限制，只能看界面、读本地 TXT，抓书请用 APK）
+
 纯本地三端 WebView 壳：`MainActivity` 只负责一个全屏 WebView + 一个 `Native` JS Bridge（发 HTTP、拉封面、存文件），
 界面和逻辑全在 `assets/` 里的原生 JS + CSS，没有构建步骤、没有 npm 依赖。改前端 → `bash build.sh` 出包 →
 `bash scripts/deploy_pages.sh` 发下载页（见第五节）。
@@ -123,7 +125,7 @@ cd novel-app && bash build.sh
 | 路径 | 内容 |
 |---|---|
 | `/` | 下载页 `site/index.html`：下载按钮、文件信息、截图、能力清单、上手五步、手势速查、FAQ、iOS/鸿蒙说明、版本记录 |
-| `/web/` | `assets/` 原样复制，H5 在线预览（同一份前端，靠 `native-web.js` 兜底桥跑；在线抓书受跨域限制） |
+| `/web/` | `assets/` 原样复制，H5 在线预览（同一份前端，靠 `native-web.js` 兜底桥跑；在线抓书受跨域限制）。直链 <https://linshan12306.github.io/shuxia-reader/web/> |
 | `/download/shuxia-v<版本>.apk` | 当前安装包，手机点按钮直接下 |
 | `/download/shuxia-latest.apk` | 同一个文件，给固定链接用 |
 | `/img/*.jpg` | 下载页截图（`tools/shot_site.py` 出图后缩到 540 宽，质量 86） |
