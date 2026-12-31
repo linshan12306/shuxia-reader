@@ -2,6 +2,8 @@
 
 **下载页（安装包 + 使用说明 + 在线预览）：<https://linshan12306.github.io/shuxia-reader/>**
 
+**H5 在线预览（浏览器直开）：<https://linshan12306.github.io/shuxia-reader/web/>**（受跨域限制，只能看界面、读本地 TXT，抓书请用 APK）
+
 纯本地三端 WebView 壳：`MainActivity` 只负责一个全屏 WebView + 一个 `Native` JS Bridge（发 HTTP、拉封面、存文件），
 界面和逻辑全在 `assets/` 里的原生 JS + CSS，没有构建步骤、没有 npm 依赖。改前端 → `bash build.sh` 出包 →
 `bash scripts/deploy_pages.sh` 发下载页（见第五节）。
@@ -123,7 +125,7 @@ cd novel-app && bash build.sh
 | 路径 | 内容 |
 |---|---|
 | `/` | 下载页 `site/index.html`：下载按钮、文件信息、截图、能力清单、上手五步、手势速查、FAQ、iOS/鸿蒙说明、版本记录 |
-| `/web/` | `assets/` 原样复制，H5 在线预览（同一份前端，靠 `native-web.js` 兜底桥跑；在线抓书受跨域限制） |
+| `/web/` | `assets/` 原样复制，H5 在线预览（同一份前端，靠 `native-web.js` 兜底桥跑；在线抓书受跨域限制）。直链 <https://linshan12306.github.io/shuxia-reader/web/> |
 | `/download/shuxia-v<版本>.apk` | 当前安装包，手机点按钮直接下 |
 | `/download/shuxia-latest.apk` | 同一个文件，给固定链接用 |
 | `/img/*.jpg` | 下载页截图（`tools/shot_site.py` 出图后缩到 540 宽，质量 86） |
@@ -162,6 +164,8 @@ python3 tools/test_v317.py            # 阅读页底部栏 / 朗读起点 / 听�
 python3 tools/test_v318.py            # 目录分页兜底 / 试听接回朗读
 python3 tools/test_v321.py            # 阅读页章节排+图标排 / 圆形听书 / 朗读高亮 / 目录抽屉
 python3 tools/test_v322.py            # 边读边缓存：请求去重 / 令牌桶限速 / 拦截页不落盘 + 可重试 / 批量缓存
+python3 tools/test_h5_persist.py       # H5（http 访问）存储持久化：源/书架/章节表/TXT 全文重开浏览器后还在
+python3 tools/test_h5_file.py          # file:// 直开的 localStorage / IndexedDB 可用性与重开持久化
 python3 tools/test_blank_page.py      # 空白页回归
 python3 tools/test_shelf_batch.py     # 书架批量管理
 python3 tools/test_v312.py            # 书源芯片条 / 清空书源
