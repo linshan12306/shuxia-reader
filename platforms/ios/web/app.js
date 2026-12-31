@@ -683,7 +683,7 @@ var App = (function () {
       '<div class="tile"><div class="ico">📚</div>' +
       '<div class="t"><b>书架</b><small>共 ' + cnt + ' 本 · 书源 ' + sc + ' 个</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.21 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.22 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -898,7 +898,7 @@ var App = (function () {
           } else if (a === 'about') {
             openMask('<div class="sheet"><header>关于书匣<span class="spacer"></span>' +
               '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-              '<div class="hint" style="padding:0 4px 10px">版本 3.21<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
+              '<div class="hint" style="padding:0 4px 10px">版本 3.22<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
               '书籍、进度、书源全部只存在本机。<br><br>' +
               '本应用仅用于阅读你有权访问的内容，请勿用于侵犯版权。</div></div></div>');
           }
@@ -2225,14 +2225,16 @@ var App = (function () {
       var src = Store.getSource(book.sourceId);
       if (!src) { toast('书源已删除，请先换源'); return null; }
 
-      var job = { bid: bid, total: chs.length, cachedBefore: 0, done: 0, failed: 0, stop: false, running: true };
+      var job = { bid: bid, total: chs.length, cachedBefore: 0, done: 0, failed: 0, bad: [],
+        stop: false, running: true, lastAt: 0 };
       jobs[bid] = job;
       var tick = function () { try { onTick && onTick(status(bid)); } catch (e) {} };
       var finish = function (stopped) {
         job.running = false;
         delete jobs[bid];
         var done = job.cachedBefore + job.done;
-        setMeta(bid, { total: job.total, done: Math.min(job.total, done), failed: job.failed, all: done >= job.total, at: Date.now() });
+        setMeta(bid, { total: job.total, done: Math.min(job.total, done), failed: job.failed,
+          all: done >= job.total, paused: !!job.paused, at: Date.now() });
         try { onDone && onDone(status(bid), stopped); } catch (e) {}
       };
 
@@ -2248,19 +2250,38 @@ var App = (function () {
         var cursor = 0, running = 0, settled = 0;
         function pump() {
           if (job.stop) { if (running === 0) finish(true); return; }
+          if (running < CONC && cursor < todo.length && Date.now() - job.lastAt < 200) {
+            setTimeout(pump, 200 - (Date.now() - job.lastAt));
+            return;
+          }
           while (running < CONC && cursor < todo.length) {
+            job.lastAt = Date.now();
             (function (i) {
               running++;
               Source.content(src, chs[i].u, book).then(function (t) {
-                if (t == null || t === '') throw new Error('空内容');
+                // 拦截页 / 空页一律算失败：缓存一份"请求过多"的提示页比不缓存更糟
+                if (!t || String(t).replace(/\s+/g, '').length < 60) throw new Error('内容异常');
                 return Cache.chapter.put(bid, i, t).then(function () { job.done++; });
               }).catch(function () {
                 job.failed++;
+                job.bad.push(i);        // 留一份失败清单，收尾时可以补一轮
               }).then(function () {
                 running--; settled++;
-                if (settled % 5 === 0 || settled === todo.length) tick();
-                if (settled >= todo.length) finish(job.stop);
-                else pump();
+                        if (settled % 5 === 0 || settled === todo.length) tick();
+                if (settled >= todo.length) {
+                  // 失败章节收尾再补一轮（只补这些，不整本重来）
+                  if (!job.stop && job.bad.length && !job.retried) {
+                    job.retried = true;
+                    var again = job.bad.slice(0, 40);
+                    job.bad = [];
+                    todo = again.slice();
+                    cursor = 0; settled = 0; job.failed = 0;
+                    tick();
+                    pump();
+                    return;
+                  }
+                  finish(job.stop);
+                } else pump();
               });
             })(todo[cursor++]);
           }
@@ -2270,6 +2291,18 @@ var App = (function () {
 
       return job;
     }
+
+    /* 切后台就暂停：WebView 里继续跑容易被系统挂起，还白耗流量；进度已写进 meta */
+    function pauseAll() {
+      var n = 0;
+      Object.keys(jobs).forEach(function (bid) { if (!jobs[bid].stop) { jobs[bid].stop = true; jobs[bid].paused = true; n++; } });
+      return n;
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        if (pauseAll()) toast('已切到后台，缓存暂停（进度已保存）');
+      }
+    });
 
     function stop(bid) {
       var j = jobs[bid];

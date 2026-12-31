@@ -237,7 +237,7 @@ var Source = (function () {
   }
 
   async function content(src, chapUrl, book) {
-    var res = await Engine.http(chapUrl, { headers: src.headers || {} });
+    var res = await Engine.http(chapUrl, { headers: src.headers || {}, noCache: true });
     if (!res.ok) throw new Error('正文 HTTP ' + res.status);
     var doc = Engine.parse(res.body);
     var c = { doc: doc, baseUrl: res.url || chapUrl, source: src, book: bookStub(src, book) };

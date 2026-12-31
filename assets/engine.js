@@ -30,7 +30,9 @@ var Engine = (function () {
       try { return encodeURIComponent(c); } catch (e) { return c; }
     }).replace(/ /g, '%20');
     var method = String(opt.method || 'GET').toUpperCase();
-    var key = (method === 'GET' && !opt.body) ? url : '';
+    // noCache：正文这类“取一次就落库”的请求不吃 90s 短缓存，
+    // 否则源回了一次拦截页，用户点重试也会在 TTL 内一直拿到同一份拦截页
+    var key = (method === 'GET' && !opt.body && !opt.noCache) ? url : '';
 
     if (key) {
       var c = getCache[key];
