@@ -194,6 +194,7 @@ python3 tools/test_v322.py            # 边读边缓存：请求去重 / 令牌�
 python3 tools/test_h5_persist.py       # H5（http 访问）存储持久化：源/书架/章节表/TXT 全文重开浏览器后还在
 python3 tools/test_h5_file.py          # file:// 直开的 localStorage / IndexedDB 可用性与重开持久化
 python3 tools/test_hot.py             # 网页包热更新（前端）：版本显示 / 设置入口 / hotCheck 回包 / bootOk
+python3 tools/test_v324_keys.py       # 音量键翻页：不唤出工具栏 / 方向正确 / 页码推进
 python3 tools/test_blank_page.py      # 空白页回归
 python3 tools/test_shelf_batch.py     # 书架批量管理
 python3 tools/test_v312.py            # 书源芯片条 / 清空书源

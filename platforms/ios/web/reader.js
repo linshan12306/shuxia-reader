@@ -1528,7 +1528,8 @@ var Reader = (function () {
           try { sc.scrollBy({ top: dir * h, behavior: 'smooth' }); } catch (e) { sc.scrollTop += dir * h; }
         }
       }
-      toggleUI(true);
+      // 只翻页，不顺带把工具栏唤出来：以前这里调 toggleUI(true)，按一次音量键就弹一次底栏，
+      // 看起来像「音量键唤起了设置」。工具栏的显隐交给点击正文中间那套
       return true;
     };
   }
