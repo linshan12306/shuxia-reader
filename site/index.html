@@ -118,7 +118,7 @@
   </div>
   <p class="lead">一个 <b>不需要注册、不需要服务器</b> 的阅读器：界面和逻辑全部打包进安装包，书源用你自己的 JSON，书籍和进度只存在本机。</p>
   <div class="meta">
-    <span class="pill">最新 v3.22</span>
+    <span class="pill">最新 v3.23</span>
     <span class="pill">Android 5.0+</span>
     <span class="pill">133 KB</span>
     <span class="pill">无广告 · 无内购</span>
@@ -129,7 +129,7 @@
 <!-- ===== 下载 ===== -->
 <div class="dl">
   <div class="row">
-    <a class="btn" href="download/shuxia-v3.22.apk" download>下载 APK · v3.22</a>
+    <a class="btn" href="download/shuxia-v3.23.apk" download>下载 APK · v3.23</a>
     <a class="btn ghost" href="https://github.com/linshan12306/shuxia-reader/releases/latest">GitHub 备用下载</a>
   </div>
   <div class="row">
@@ -137,7 +137,7 @@
   </div>
   <p class="note">Android 手机用浏览器打开本页，点上面的按钮即可下载安装；「网页版在线预览」可直接在浏览器里打开，但受跨域限制只能看界面、读本地 TXT，正式阅读请装 APK。iOS / 鸿蒙系统暂未提供现成安装包，原因见下方<a href="#other">说明</a>。</p>
   <div class="kv">
-    <div><small>文件</small><span>shuxia-v3.22.apk</span></div>
+    <div><small>文件</small><span>shuxia-v3.23.apk</span></div>
     <div><small>大小</small><span>133 KB</span></div>
     <div><small>包名</small><span>com.self.reader</span></div>
     <div><small>签名</small><span>自签名</span></div>
@@ -240,6 +240,7 @@
   <p class="sub">只列用户能感知的变化。</p>
   <table>
     <tr><th style="width:22%">版本</th><th>变化</th></tr>
+    <tr><td class="c">v3.23</td><td>发现页空态只保留「去书源管理」一个按钮，去掉多余的「去搜索」</td></tr>
     <tr><td class="c">v3.22</td><td>边读边缓存加固：同一章并发只请求一次；翻页预热按 300ms 令牌桶限速，不再连发；源返回拦截页/空页时按失败处理，不写进缓存，改成一键重试（并修掉重试被 90 秒短缓存吃掉的问题）；「缓存全书」加 200ms 章间隔、失败章自动补一轮、切后台自停</td></tr>
     <tr><td class="c">v3.21</td><td>阅读页改版：底栏换成「上一章 / 当前章胶囊 / 下一章 + 图标排」，听书挪到右下角圆形按钮，朗读时高亮正在念的那段；目录抽屉底部不再堆按钮</td></tr>
     <tr><td class="c">v3.20</td><td>还原按钮样式：主按钮恢复深绿实心、次操作恢复胶囊/浅底，顶栏恢复图标按钮</td></tr>

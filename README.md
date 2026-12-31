@@ -164,6 +164,8 @@ python3 tools/test_v317.py            # 阅读页底部栏 / 朗读起点 / 听�
 python3 tools/test_v318.py            # 目录分页兜底 / 试听接回朗读
 python3 tools/test_v321.py            # 阅读页章节排+图标排 / 圆形听书 / 朗读高亮 / 目录抽屉
 python3 tools/test_v322.py            # 边读边缓存：请求去重 / 令牌桶限速 / 拦截页不落盘 + 可重试 / 批量缓存
+python3 tools/test_h5_persist.py       # H5（http 访问）存储持久化：源/书架/章节表/TXT 全文重开浏览器后还在
+python3 tools/test_h5_file.py          # file:// 直开的 localStorage / IndexedDB 可用性与重开持久化
 python3 tools/test_blank_page.py      # 空白页回归
 python3 tools/test_shelf_batch.py     # 书架批量管理
 python3 tools/test_v312.py            # 书源芯片条 / 清空书源

@@ -683,7 +683,7 @@ var App = (function () {
       '<div class="tile"><div class="ico">📚</div>' +
       '<div class="t"><b>书架</b><small>共 ' + cnt + ' 本 · 书源 ' + sc + ' 个</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.22 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.23 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -898,7 +898,7 @@ var App = (function () {
           } else if (a === 'about') {
             openMask('<div class="sheet"><header>关于书匣<span class="spacer"></span>' +
               '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-              '<div class="hint" style="padding:0 4px 10px">版本 3.22<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
+              '<div class="hint" style="padding:0 4px 10px">版本 3.23<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
               '书籍、进度、书源全部只存在本机。<br><br>' +
               '本应用仅用于阅读你有权访问的内容，请勿用于侵犯版权。</div></div></div>');
           }
@@ -1939,8 +1939,7 @@ var App = (function () {
         '<button class="ibtn txt" id="exGoSrc3">书源</button></header>' +
         '<div class="scroll"><div class="empty"><div class="big">🧭</div>' + head + '<br>' +
         '<span class="hint">' + body + '</span>' +
-        '<div><span class="act" id="exGoSrc">去书源管理</span>' +
-        '<span class="act" id="exGoSearch">去搜索</span></div></div></div></div>';
+        '<div><span class="act" id="exGoSrc">去书源管理</span></div></div></div></div>';
     }
 
     var srcChips = '<div class="chips-bar" id="exSrcBar"><span class="fc' + (!ex.srcId ? ' on' : '') + '" data-src="">全部源</span>' +
@@ -2187,8 +2186,6 @@ var App = (function () {
     if (gs) gs.onclick = function () { go('sources'); };
     var gs3 = $('exGoSrc3');
     if (gs3) gs3.onclick = function () { go('sources'); };
-    var gse = $('exGoSearch');
-    if (gse) gse.onclick = function () { go('search'); };
     var gs2 = $('exGoSrc2');
     if (gs2) gs2.onclick = function () { go('sources'); };
   }
