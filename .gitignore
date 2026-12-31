@@ -14,3 +14,6 @@ platforms/ios/*.xcodeproj
 platforms/ios/**/xcuserdata/
 *.hap
 *.ipa
+
+# 命令行打包脚本的中间目录
+.apkbuild/

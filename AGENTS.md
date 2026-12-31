@@ -247,3 +247,17 @@ curl -s "https://linshan12306.github.io/shuxia-reader/hot/version.json?t=$(date 
 - 每次改动都升级版本并留下 CHANGELOG；「只改一点」也要发网页包，别让用户分不清手里的版本
 - 备份导出只含书源/书架/进度，不含 TXT 正文（用户已知，若要求改再说）
 - 盗版/未授权源一律不提供实现方案，只给合规路径（公版书、本地 TXT 导入）
+
+---
+
+## 13. 已固化成通用 skill 的能力（换项目也能用）
+
+这两件事不再每次重写，已经抽成独立 skill（在用户技能目录，不在本仓库）：
+
+| skill | 位置 | 什么时候用 |
+|---|---|---|
+| `android-apk-cli`（安卓命令行打包） | `~/.doubao/agent_mode/workspace/.user_skills/android-apk-cli/` | 不在本仓库 `build.sh` 场景时、或开新 App 时出包：`scripts/probe_env.sh` 探工具链 + `scripts/build_apk.sh` 六步打包（aapt2/javac/d8/zipalign/apksigner）；`references/pitfalls.md` 收录 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`、`ic_launcher not found`、WebView 白屏等原话报错 |
+| `webview-hot-update`（网页包热更新） | 同目录 `/webview-hot-update/` | 给任何「壳 + 网页」App 加热更：`scripts/build_hot.sh` 打包+清单、`scripts/verify_hot.py` 上线前校验（sha256/结构/minApp，篡改一字节必 FAIL）、`references/android-java.md` 是可照抄的 HotUtil + 看门狗 + 切换代码 |
+
+本仓库的 `scripts/build_hot.sh`、`scripts/deploy_pages.sh` 与它们同源但绑定了这里的具体路径与版本规则——**改这里仍走仓库脚本**，skill 用于「换项目复用」。
+以后遇到新的「可复用且踩过坑」的重复劳动（例如 Playwright 无 npm 回归脚手架、静态站分发、三端桥对齐检查），同样先抽 skill，再回来在本节登记。
