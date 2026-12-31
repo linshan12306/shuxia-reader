@@ -1172,3 +1172,11 @@ button { margin: 0; box-sizing: border-box; }
 .rd-bottom .rd-progress input[type=range]::-webkit-slider-thumb {
   width: 12px; height: 12px; margin-top: -5px;
 }
+
+/* ---------- CBZ 漫画：整页图片，不分栏 ---------- */
+#reader.rd-cbz #rdInner { columns: auto !important; -webkit-columns: auto !important; }
+#reader.rd-cbz #rdText { padding: 0 !important; text-indent: 0 !important; }
+#reader.rd-cbz #rdScroll { overflow: auto; }
+.cbz-wrap { display: flex; align-items: flex-start; justify-content: center; width: 100%; height: 100%; }
+.cbz-img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; margin: 0 auto; }
+#reader.rd-cbz #rdText { display: flex; align-items: center; justify-content: center; }

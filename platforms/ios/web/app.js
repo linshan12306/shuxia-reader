@@ -490,7 +490,7 @@ var App = (function () {
       '<div class="cv">' +
       '<img data-cv="' + esc(b.cover || '') + '" data-sid="' + esc(b.sourceId || '') + '" alt="">' +
       '<div class="ph"><span>' + esc(b.title) + '</span></div>' +
-      (b.type === 'local' ? '<div class="corner">本地</div>'
+      (b.type === 'local' ? '<div class="corner">' + (b.fmt === 'cbz' ? '漫画' : '本地') + '</div>'
         : (b.upd > 0 ? '<div class="corner upd">更新 ' + b.upd + '</div>'
           : ((Offline.meta(b.id) || {}).all ? '<div class="corner off">离线</div>' : ''))) +
       '<div class="pg">' + label + '</div>' +
@@ -1069,6 +1069,8 @@ var App = (function () {
       function () {
         ids.forEach(function (id) {
           Files.del(id).catch(function () {});
+          Files.del('bx:' + id).catch(function () {});
+          Files.del('bz:' + id).catch(function () {});
           Store.removeBook(id);
         });
         var n = ids.length;
@@ -1103,6 +1105,8 @@ var App = (function () {
         closeMask(m);
         confirmSheet('删除《' + b.title + '》', '<div class="hint">会同时清除这本书的进度和缓存，本地 TXT 也需要重新导入。</div>', '删除', function () {
           Files.del(b.id).catch(function () {});
+          Files.del('bx:' + b.id).catch(function () {});
+          Files.del('bz:' + b.id).catch(function () {});
           Store.removeBook(b.id);
           render();
           toast('已删除');
@@ -1128,8 +1132,8 @@ var App = (function () {
   function showAddSheet() {
     var m = openMask('<div class="sheet"><header>添加书籍<span class="spacer"></span>' +
       '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-      '<div class="srow" data-a="local" style="border-radius:10px;margin-bottom:8px"><div class="t"><b>导入本地 TXT</b>' +
-      '<small>支持 UTF-8 / GBK，自动分章</small></div><div class="r">›</div></div>' +
+      '<div class="srow" data-a="local" style="border-radius:10px;margin-bottom:8px"><div class="t"><b>导入本地书籍</b>' +
+      '<small>TXT · EPUB · ZIP · HTML · MD · CBZ 漫画，自动识别编码</small></div><div class="r">›</div></div>' +
       '<div class="srow" data-a="net" style="border-radius:10px"><div class="t"><b>搜索在线小说</b>' +
       '<small>从已启用书源聚合搜索</small></div><div class="r">›</div></div>' +
       '</div></div>');
@@ -1137,20 +1141,20 @@ var App = (function () {
       var r = e.target.closest('[data-a]');
       if (!r) return;
       closeMask(m);
-      if (r.dataset.a === 'local') pickTxt();
+      if (r.dataset.a === 'local') pickLocal();
       else { stack = [{ name: 'shelf' }, { name: 'search' }]; render(); }
     });
   }
 
-  function pickTxt() {
+  function pickLocal() {
     var inp = document.createElement('input');
     inp.type = 'file';
-    inp.accept = '.txt,text/plain';
+    inp.accept = '.txt,.epub,.zip,.md,.markdown,.html,.htm,.cbz,text/plain,application/epub+zip,application/zip';
     inp.style.display = 'none';
     document.body.appendChild(inp);
     inp.onchange = function () {
       var f = inp.files && inp.files[0];
-      if (f) importTxt(f);
+      if (f) importLocal(f);
       setTimeout(function () { inp.remove(); }, 100);
     };
     inp.click();
@@ -1199,41 +1203,77 @@ var App = (function () {
     return chs;
   }
 
-  function importTxt(file) {
+  /* 统一的本地导入：TXT / EPUB / ZIP（多 txt）/ HTML / MD / CBZ
+     解析交给 Fmt（formats.js），这里只负责确认界面与落盘。
+     落盘三种形态：
+       txt   → Files[bookId] = 全文（沿用老键，老书架数据不动）
+       epub/zip/md/html → Files['bx:'+id] = {texts:[每章正文]}
+       cbz   → Files['bz:'+id] = [{type, buf}]（ArrayBuffer，不转 base64，省 1/3 空间） */
+  function importLocal(file) {
     var fr = new FileReader();
     fr.onload = function () {
-      var text = decodeText(fr.result).replace(/\r\n?/g, '\n');
-      var chs = splitChapters(text);
-      var title = file.name.replace(/\.txt$/i, '').replace(/（.*?）|\(.*?\)/g, '').trim() || '未命名';
-      var preview = chs.slice(0, 8).map(function (c) {
-        return '<div class="toc-item">' + esc(c.t) + '</div>';
-      }).join('');
-      var m = openMask('<div class="sheet"><header>识别到 ' + chs.length + ' 章<span class="spacer"></span>' +
-        '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-        '<div style="font-size:13px;color:var(--sub);margin-bottom:10px">书名</div>' +
-        '<input class="input" id="bkTitle" value="' + esc(title) + '">' +
-        '<div style="font-size:13px;color:var(--sub);margin:14px 0 6px">章节预览</div>' +
-        '<div style="max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 12px">' + preview + '</div>' +
-        '<div class="hint">分章不准？可在阅读时手动跳章，或把书删掉换一个规则更好的文件。</div>' +
-        '</div><div class="foot"><button class="btn" id="okImport">加入书架</button></div></div>');
-
-      m.querySelector('#okImport').onclick = function () {
-        var name = m.querySelector('#bkTitle').value.trim() || title;
-        var book = Store.addBook({
-          title: name, author: '', type: 'local', total: chs.length,
-          percent: 0, ci: 0, off: 0, cover: ''
-        });
-        Store.saveChapters(book.id, chs);
-        Files.put(book.id, text).then(function () {
-          closeMask(m);
-          toast('已导入《' + name + '》');
-          popTo(1);
-          openReader(book.id, 0);
-        }).catch(function () { toast('保存失败：文件太大或存储权限不足'); });
-      };
+      var task;
+      try { task = Fmt.open({ name: file.name, buf: fr.result }); }
+      catch (e) { toast((e && e.message) || '文件读不出来'); return; }
+      task.then(function (r) { showImportConfirm(r); })
+        .catch(function (e) { toast((e && e.message) || '解析失败'); });
     };
     fr.onerror = function () { toast('读取文件失败'); };
     fr.readAsArrayBuffer(file);
+  }
+
+  function showImportConfirm(r) {
+    var isCbz = r.kind === 'cbz';
+    var list = isCbz ? r.pages : r.chapters;
+    var n = list.length;
+    var preview = '';
+    if (isCbz) {
+      preview = '<div class="toc-item">第 1 页</div><div class="toc-item">第 2 页</div><div class="toc-item">…</div><div class="toc-item">第 ' + n + ' 页</div>';
+    } else {
+      preview = list.slice(0, 8).map(function (c) { return '<div class="toc-item">' + esc(c.t) + '</div>'; }).join('');
+    }
+    var m = openMask('<div class="sheet"><header>' + (isCbz ? '漫画 ' + n + ' 页' : '识别到 ' + n + ' 章') +
+      '<span class="spacer"></span>' +
+      '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
+      '<div style="font-size:13px;color:var(--sub);margin-bottom:4px">格式</div>' +
+      '<div class="hint" style="margin:0 0 10px">' + esc(r.note || r.kind) + '</div>' +
+      '<div style="font-size:13px;color:var(--sub);margin-bottom:10px">书名</div>' +
+      '<input class="input" id="bkTitle" value="' + esc(r.title || '未命名') + '">' +
+      (r.author ? '<div style="font-size:13px;color:var(--sub);margin:12px 0 6px">作者</div>' +
+        '<input class="input" id="bkAuthor" value="' + esc(r.author) + '">' : '') +
+      '<div style="font-size:13px;color:var(--sub);margin:14px 0 6px">' + (isCbz ? '页预览' : '章节目录') + '</div>' +
+      '<div style="max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:0 12px">' + preview + '</div>' +
+      (isCbz ? '' : '<div class="hint">分章不准可在阅读时手动跳章；EPUB 的插图暂不显示，只取正文。</div>') +
+      '</div><div class="foot"><button class="btn" id="okImport">加入书架</button></div></div>');
+
+    m.querySelector('#okImport').onclick = function () {
+      var name = (m.querySelector('#bkTitle').value || '').trim() || r.title || '未命名';
+      var auEl = m.querySelector('#bkAuthor');
+      saveImported(name, auEl ? auEl.value.trim() : '', r, m);
+    };
+  }
+
+  function saveImported(name, author, r, mask) {
+    var isCbz = r.kind === 'cbz';
+    var chs = isCbz
+      ? r.pages.map(function (p, i) { return { t: '第 ' + (i + 1) + ' 页', s: 0, e: 0 }; })
+      : r.chapters.map(function (c) { return { t: c.t, s: c.s || 0, e: c.e || 0 }; });
+    var book = Store.addBook({
+      title: name, author: author || '', type: 'local', fmt: r.kind, total: chs.length,
+      percent: 0, ci: 0, off: 0, cover: ''
+    });
+    Store.saveChapters(book.id, chs);
+    var job;
+    if (isCbz) job = Files.put('bz:' + book.id, r.pages);
+    else if (r.kind === 'txt') job = Files.put(book.id, r.text || '');
+    else job = Files.put('bx:' + book.id, { texts: r.chapters.map(function (c) { return c.text || ''; }) });
+
+    job.then(function () {
+      closeMask(mask);
+      toast('已导入《' + name + '》· ' + (isCbz ? r.pages.length + ' 页' : chs.length + ' 章'));
+      popTo(1);
+      openReader(book.id, 0);
+    }).catch(function () { toast('保存失败：文件太大或存储空间不足'); });
   }
 
   /* ================= 搜索实现 ================= */
@@ -2553,7 +2593,11 @@ var App = (function () {
     if (kindText) tags.push(kindText);
     if (done === 'done') tags.push('已完结'); else if (done === 'ongoing') tags.push('连载中');
     if (w >= 10000) tags.push((w / 10000).toFixed(w % 10000 === 0 ? 0 : 1) + '万字');
-    if (st.local) tags.push('本地 TXT');
+    if (st.local) {
+      var sb0 = Store.getBook(st.bookId) || {};
+      var fm = sb0.fmt || 'txt';
+      tags.push(fm === 'cbz' ? '本地漫画' : (fm === 'txt' ? '本地 TXT' : '本地 ' + fm.toUpperCase()));
+    }
     if (st.cand) tags.push(st.cand.sourceName || (Store.getSource(st.cand.sourceId) || {}).bookSourceName || '');
     tags = tags.filter(function (t, i) { return t && tags.indexOf(t) === i; });
 

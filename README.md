@@ -25,6 +25,7 @@
 │   │   ├── engine.js               规则引擎：JSONPath、CSS 选择器、http 封装（走 Native.http）
 │   │   ├── sources.js              书源解析：search / info / toc / content
 │   │   ├── store.js                本地存储：书架、书源、设置、目录缓存（localStorage + IndexedDB）
+│   │   ├── formats.js              本地电子书格式：编码识别 / zip 读取 / EPUB / HTML / Markdown / CBZ
 │   │   ├── reader.js               阅读器：分栏分页、切章、预取、正文缓存、目录面板
 │   │   └── app.js                  主界面：书架 / 发现 / 搜索 / 详情 / 设置 / 离线缓存
 │   ├── site/                      ← 下载站（index.html + img/ + 空 download/），部署到 gh-pages
@@ -196,6 +197,7 @@ python3 tools/test_v322.py            # 边读边缓存：请求去重 / 令牌�
 python3 tools/test_h5_persist.py       # H5（http 访问）存储持久化：源/书架/章节表/TXT 全文重开浏览器后还在
 python3 tools/test_h5_file.py          # file:// 直开的 localStorage / IndexedDB 可用性与重开持久化
 python3 tools/test_hot.py             # 网页包热更新（前端）：版本显示 / 设置入口 / hotCheck 回包 / bootOk
+python3 tools/test_formats.py         # 本地多格式：GBK/UTF-16 识别 / EPUB / ZIP 多文件 / HTML / MD / CBZ 漫画
 python3 tools/test_v324_keys.py       # 音量键翻页：不唤出工具栏 / 方向正确 / 页码推进
 python3 tools/test_blank_page.py      # 空白页回归
 python3 tools/test_shelf_batch.py     # 书架批量管理

@@ -1,7 +1,8 @@
 /* 书匣 - 阅读器（支持上下滚动 / 左右翻页两种模式，章节内页码） */
 var Reader = (function () {
   var root = null;
-  var st = { book: null, chs: [], idx: 0, localText: null, loading: false, uiOn: false,
+  var st = { book: null, chs: [], idx: 0, localText: null, localTexts: null, localPages: null,
+    loading: false, uiOn: false,
     page: 0, total: 1, W: 0, H: 0, G: 0, top: 0, pad: 0, touch: null, suppressClick: 0,
     gen: 0, loadSeq: 0 };
   var pfTimers = {};   // 预取定时器，按 代数|书:章 记录，切书/关阅读器时清空
@@ -519,6 +520,7 @@ var Reader = (function () {
 
   function render(text, ratio) {
     var box = $('rdText');
+    if (root) root.classList.remove('rd-cbz');
     var paras = String(text || '').split(/\n+/).filter(function (s) { return s.trim(); });
     var hl = notesFor(st.idx);
     var html = '';
@@ -604,13 +606,48 @@ var Reader = (function () {
   }
 
   function localSlice(ch) {
+    if (st.localTexts) return st.localTexts[st.idx] || '';
     if (!st.localText) return '';
     return st.localText.substring(ch.s || 0, ch.e || st.localText.length);
+  }
+
+  /* CBZ：一章 = 一页图，不分栏、不分页；翻页交给 turn()（此时 total 恒为 1，它会直接 go 下一章） */
+  function renderPage(i) {
+    var box = $('rdText'), pg = st.localPages[i];
+    releasePageUrl();
+    var url = '';
+    if (pg && pg.buf) {
+      try { url = URL.createObjectURL(new Blob([pg.buf], { type: pg.type || 'image/jpeg' })); } catch (e) { url = ''; }
+      if (url) st._pageUrl = url;
+    }
+    if (root) root.classList.add('rd-cbz');
+    var inner = $('rdInner');
+    if (inner) inner.style.transform = 'none';
+    box.innerHTML = url
+      ? '<div class="cbz-wrap"><img class="cbz-img" src="' + url + '" alt=""></div>'
+      : '<p class="rd-empty">这一页读不出来，试试上一页或下一页</p>';
+    st.total = 1; st.page = 0;
+    var ch = st.chs[i];
+    $('rdTitle').textContent = (ch && ch.t) || ('第 ' + (i + 1) + ' 页');
+    $('rdLoad').textContent = '';
+    $('rdLoad').onclick = null;
+    paintPageInfo();
+    var pgEl = $('rdPage');
+    if (pgEl) pgEl.textContent = '第 ' + (i + 1) + '/' + st.chs.length + ' 页';
+    syncBookProgress();
+  }
+
+  function releasePageUrl() {
+    if (st._pageUrl) {
+      try { URL.revokeObjectURL(st._pageUrl); } catch (e) {}
+      st._pageUrl = null;
+    }
   }
 
   async function load(i, ratio) {
     if (!st.book) return;
     if (i < 0 || i >= st.chs.length) { toast(i < 0 ? '已经是第一章' : '已经是最后一章'); return; }
+    if (st.localPages) { st.idx = i; renderPage(i); return; }
     var book = st.book, bid = book.id, chs = st.chs, gen = st.gen;
     var seq = ++st.loadSeq;
     var prevIdx = st.idx;   // 请求失败时回退，别把页码留在新章
@@ -815,6 +852,10 @@ var Reader = (function () {
     memClear();
     pageCache = {};
     st.localText = null;
+    st.localTexts = null;
+    st.localPages = null;
+    releasePageUrl();
+    root.classList.remove('rd-cbz');
     st.page = 0; st.total = 1;
     $('rdTitle').textContent = b.title || '';
     $('rdBook').textContent = b.title || '';
@@ -846,11 +887,26 @@ var Reader = (function () {
     };
 
     if (b.type === 'local') {
-      Files.get(bookId).then(function (txt) {
-        if (st.book !== b) return;
-        st.localText = txt || '';
-        begin();
-      }).catch(function () { if (st.book === b) begin(); });
+      // 三种本地载体：纯文本全文（txt）/ 章节文本数组（epub、zip、md、html）/ 整页图片（cbz）
+      if (b.fmt === 'cbz') {
+        Files.get('bz:' + bookId).then(function (arr) {
+          if (st.book !== b) return;
+          st.localPages = arr || [];
+          begin();
+        }).catch(function () { if (st.book === b) begin(); });
+      } else if (b.fmt && b.fmt !== 'txt') {
+        Files.get('bx:' + bookId).then(function (o) {
+          if (st.book !== b) return;
+          st.localTexts = (o && o.texts) || [];
+          begin();
+        }).catch(function () { if (st.book === b) begin(); });
+      } else {
+        Files.get(bookId).then(function (txt) {
+          if (st.book !== b) return;
+          st.localText = txt || '';
+          begin();
+        }).catch(function () { if (st.book === b) begin(); });
+      }
     } else {
       begin();
     }

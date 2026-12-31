@@ -1,5 +1,15 @@
 # 更新记录
 
+## 网页包 3.24.3（热更，APK 仍是 v3.24）
+- 新增**本地多格式导入**：TXT 之外支持 EPUB、ZIP（包内多 txt/html/md）、HTML、Markdown、CBZ 漫画
+- TXT 编码不再一律按 GBK 兜底：UTF-8(BOM) → UTF-16LE/BE（含无 BOM 的零字节探测）→ GB18030 → BIG5，按「乱码率」择优，中文老书导入乱码的问题基本消掉
+- EPUB：走 `META-INF/container.xml` → OPF → spine 拿章节顺序，目录名优先取 `nav.xhtml` 再退 `toc.ncx`，正文转纯文本（丢掉原书 CSS/脚本，避免和现有字号、行距、夜间主题打架）；插图暂不显示
+- ZIP：包内每个 txt/html/md 自成章节，单文件时再按「第 x 章」细分
+- HTML / Markdown：转纯文本后按标题分章；MD 去掉 `**`、列表符号、`[]()` 链接语法（保留可见文字）
+- CBZ：整页图片阅读模式，按文件名自然序（p1 < p2 < p10），翻页复用章节切换；图片以 ArrayBuffer 存 IndexedDB，不转 base64（省三分之一空间），渲染时才生成 blob 地址并在翻页时释放
+- 书架角标区分「本地 / 漫画」，详情页标签显示实际格式（本地 EPUB / 本地 CBZ…），删除书籍时连带清 `bx:`/`bz:` 两个正文键
+- 回归：新增 `tools/test_formats.py`（解析器 + 真实 UI 导入 + 阅读渲染 19 项），`check.sh --fast`、v317/v321/v322 全部仍为 ALL PASS
+
 ## 工程规范：AGENTS.md + 发版脚本（不涉及 App 行为）
 - 新增 `AGENTS.md`：把这一路定下来的规矩写成可执行规范——不可协商项（不引框架/不做内置源/不改按钮层级…）、改前端走热更 vs 改 Java 出 APK 的决策树、分支与提交格式、提交前的代码审查清单、三层回归门禁（新功能必须带脚本、修 bug 必须能反向验证）、发布与打 tag 规则、交付规范、UI 基线与尺寸、热更约束、已验证做不通的清单
 - 新增 `scripts/bump.py`：一条命令改七处版本号（AndroidManifest / build.sh / 鸿蒙 app.json5 / iOS Info.plist / NativeBridge.ets / app.js 两处 / site 三处），改完自查残留；顺手把 iOS `CFBundleVersion` 从 31 对齐到 39
