@@ -8,8 +8,17 @@ var Reader = (function () {
   var pfRunning = {};  // 正在请求的预取章节，避免重复排队
   var pfFailAt = {};   // 预取失败退避：key -> 可重试时间
   var pfFailN = {};    // key -> 连续失败次数（决定退避时长）
-  var pfQueue = [];    // 预取队列（单并发，别跟当前章抢带宽）
+  var pfQueue = [];    // 普通预取队列（单并发，别跟当前章抢带宽）
+  var pfUrgent = [];   // 紧急队列：当前章没命中、用户已经翻到这儿了，先发它
+  var pfInflight = {}; // 代数|书:章 -> Promise，同一章只发一次请求（进章与预取共用）
+  var pfLastSent = 0;  // 令牌桶：上次发请求的时间
+  var PF_GAP = 300;    // 同一书源两次请求的最小间隔（ms）
+  var pfPumpTimer = 0;
   var pfBusy = 0;
+  var srcDown = {};    // 书源 -> 降级到期时间：连续失败后暂时不再预取它的章节
+  var srcFail = {};    // 书源 -> 连续失败次数
+  var SRC_FAIL_LIMIT = 3;
+  var lastTurnAt = 0;  // 上次翻章时间，连续快翻时加深预取窗口
 
   /* 正文内存缓存（L1）：当前书最近 6 章，按访问顺序 LRU，切章零延迟 */
   var MEM_MAX = 8;
@@ -32,6 +41,24 @@ var Reader = (function () {
     while (memQ.length > MEM_MAX) { var old = memQ.shift(); if (old !== k) delete memCh[old]; }
   }
   function memClear() { memCh = {}; memQ = []; }
+
+  /* 正文有效性：被源拦截/返回错误页时，正文常常是几十个字甚至空串。
+     这种内容一律不落盘——缓存一份"请求过多"的提示页，比不缓存更糟。 */
+  var MIN_CHARS = 60;
+  function isValidText(t) {
+    if (t == null) return false;
+    return String(t).replace(/\s+/g, '').length >= MIN_CHARS;
+  }
+
+  /* 同一章只发一次请求：进章与预取撞上时共用同一个 Promise */
+  function inflight(key, fn) {
+    if (pfInflight[key]) return pfInflight[key];
+    var p;
+    try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
+    pfInflight[key] = p;
+    p.then(function () { delete pfInflight[key]; }, function () { delete pfInflight[key]; });
+    return p;
+  }
 
   /* 翻到本章末段就把下一章读进内存：翻过去时是同步渲染，不会出现「空一帧再出字」 */
   function warmNext() {
@@ -57,6 +84,9 @@ var Reader = (function () {
   }
   function clearPrefetch() {
     clearPrefetchTimers();
+    pfUrgent = [];
+    pfInflight = {};
+    if (pfPumpTimer) { clearTimeout(pfPumpTimer); pfPumpTimer = 0; }
     pfRunning = {};
     pfQueue = [];
   }
@@ -622,13 +652,22 @@ var Reader = (function () {
         return;
       }
       try {
-        text = await Source.content(src, ch.u, book);
+        var ikey = gen + '|' + bid + ':' + i;
+        text = await inflight(ikey, function () { return Source.content(src, ch.u, book); });
         if (stale()) return;
-        if (book.type !== 'local') { memPut(bid, i, text); Cache.chapter.put(bid, i, text); }
+        if (book.type !== 'local') {
+          if (!isValidText(text)) throw new Error('正文内容异常');
+          memPut(bid, i, text); Cache.chapter.put(bid, i, text);
+        }
       } catch (e) {
         if (stale()) return;
-        // 空章（正文真的没有字）不是加载失败：给提示页，别把旧章页码搞乱
-        if (/正文为空/.test(e && e.message || '')) { render('', r); return; }
+        // 源给的字数不足（空章 / 被拦截页 / 缺页）：按加载失败处理并给重试入口。
+        // 不 render 空页——留上一章正文在原地，免得读者以为整本书坏了。
+        if (/正文为空/.test(e && e.message || '')) {
+          $('rdLoad').textContent = '这一章没取到正文（源可能拦截或缺页），点此重试';
+          $('rdLoad').onclick = function (ev) { if (ev) ev.stopPropagation(); load(i, r); };
+          return;
+        }
         if (prevIdx >= 0 && prevIdx !== i) st.idx = prevIdx;
         $('rdLoad').textContent = '加载失败：' + (e.message || e) + '（点此重试）';
         $('rdLoad').onclick = function (ev) {
@@ -653,6 +692,10 @@ var Reader = (function () {
     var book = st.book, bid = book.id, gen = st.gen, chs = st.chs;
     var src = Store.getSource(book.sourceId);
     if (!src) return;
+    // 源被判定为"打不动"时先别预取，只保留当前章按需加载
+    if (srcDown[src.id] && srcDown[src.id] > Date.now()) return;
+    // 连续快翻（2 秒内又翻章）说明在找某一章：临时加深窗口，避免每章都停一下加载
+    if (Date.now() - lastTurnAt < 2000) n = Math.min(6, n + 2);
     var targets = [];
     for (var d = 1; d <= n; d++) if (i + d < chs.length) targets.push(i + d);
     if (i - 1 >= 0) targets.push(i - 1);   // 回看上一章
@@ -673,33 +716,60 @@ var Reader = (function () {
 
   function pumpPrefetch() {
     if (pfBusy >= 1) return;
-    while (pfQueue.length) {
+    var now = Date.now();
+    // 令牌桶：同一书源两次请求至少隔 PF_GAP，避免连续快翻把源打挂
+    if (now - pfLastSent < PF_GAP) {
+      if (!pfPumpTimer) {
+        pfPumpTimer = setTimeout(function () { pfPumpTimer = 0; pumpPrefetch(); },
+          Math.max(30, PF_GAP - (now - pfLastSent)));
+      }
+      return;
+    }
+    while (pfUrgent.length || pfQueue.length) {
       if (pfBusy >= 1) break;            // 严格单并发：一次只发一个请求
-      var j = pfQueue.shift();
+      var j = pfUrgent.length ? pfUrgent.shift() : pfQueue.shift();
       if (st.gen !== j.gen || st.book !== j.book || memGet(j.bid, j.kk) != null) continue;
       if (!j.ch || !j.src) continue;
+      if (srcDown[j.src.id] && srcDown[j.src.id] > Date.now()) continue;
       pfBusy++;
+      pfLastSent = Date.now();
       pfRunning[j.key] = 1;
       runPrefetch(j);
     }
   }
 
   /* 每个任务独立闭包，避免循环变量被后续迭代覆盖导致写错章节 */
+  /* 失败退避：单章 30s → 2min → 10min；同一源连续失败 3 次，整个源降级 10 分钟 */
+  function prefetchFailed(job) {
+    var c = (pfFailN[job.key] || 0) + 1;
+    pfFailN[job.key] = c;
+    pfFailAt[job.key] = Date.now() + (c <= 1 ? 30000 : (c === 2 ? 120000 : 600000));
+    var sid = job.src && job.src.id;
+    if (sid) {
+      srcFail[sid] = (srcFail[sid] || 0) + 1;
+      if (srcFail[sid] >= SRC_FAIL_LIMIT) srcDown[sid] = Date.now() + 600000;
+    }
+  }
+
   function runPrefetch(job) {
-    Source.content(job.src, job.ch.u, job.book).then(function (t) {
+    var ikey = job.gen + '|' + job.bid + ':' + job.kk;
+    inflight(ikey, function () { return Source.content(job.src, job.ch.u, job.book); }).then(function (t) {
       delete pfRunning[job.key];
       pfBusy--;
       if (st.gen !== job.gen || st.book !== job.book) { pumpPrefetch(); return; }
-      if (t) { memPut(job.bid, job.kk, t); Cache.chapter.put(job.bid, job.kk, t); }
+      if (isValidText(t)) {
+        memPut(job.bid, job.kk, t); Cache.chapter.put(job.bid, job.kk, t);
+        var sid = job.src && job.src.id;
+        if (sid) srcFail[sid] = 0;   // 成功一次就把这一源的失败计数清零
+      } else {
+        // 内容不像正文（拦截页/空页）：不落盘，按失败退避
+        prefetchFailed(job);
+      }
       pumpPrefetch();
     }).catch(function () {
       delete pfRunning[job.key];
       pfBusy--;
-      // 退避：第 1 次失败 30s，之后 2min、10min，避免反复打挂源
-      var c = (pfFailN[job.key] || 0) + 1;
-      pfFailN[job.key] = c;
-      var wait = c <= 1 ? 30000 : (c === 2 ? 120000 : 600000);
-      pfFailAt[job.key] = Date.now() + wait;
+      prefetchFailed(job);
       pumpPrefetch();
     });
   }
@@ -723,6 +793,7 @@ var Reader = (function () {
   }
 
   function go(i, ratio) {
+    lastTurnAt = Date.now();   // 连续快翻 → 预取窗口临时加深
     closeMasks();
     if (tts.on && !tts.pending) stopTts(true);
     tts.pending = false;

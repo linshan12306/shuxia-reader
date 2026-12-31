@@ -161,6 +161,7 @@ python3 tools/test_chapter_switch.py  # 切章丝滑度
 python3 tools/test_v317.py            # 阅读页底部栏 / 朗读起点 / 听书面板
 python3 tools/test_v318.py            # 目录分页兜底 / 试听接回朗读
 python3 tools/test_v321.py            # 阅读页章节排+图标排 / 圆形听书 / 朗读高亮 / 目录抽屉
+python3 tools/test_v322.py            # 边读边缓存：请求去重 / 令牌桶限速 / 拦截页不落盘 + 可重试 / 批量缓存
 python3 tools/test_blank_page.py      # 空白页回归
 python3 tools/test_shelf_batch.py     # 书架批量管理
 python3 tools/test_v312.py            # 书源芯片条 / 清空书源
