@@ -5,8 +5,7 @@
 **H5 在线预览（浏览器直开）：<https://linshan12306.github.io/shuxia-reader/web/>**（受跨域限制，只能看界面、读本地 TXT，抓书请用 APK）
 
 纯本地三端 WebView 壳：`MainActivity` 只负责一个全屏 WebView + 一个 `Native` JS Bridge（发 HTTP、拉封面、存文件），
-界面和逻辑全在 `assets/` 里的原生 JS + CSS，没有构建步骤、没有 npm 依赖。改前端 → `bash build.sh` 出包 →
-`bash scripts/deploy_pages.sh` 发下载页（见第五节）。
+界面和逻辑全在 `assets/` 里的原生 JS + CSS，没有构建步骤、没有 npm 依赖。改前端 → `bash scripts/build_hot.sh` + `bash scripts/deploy_pages.sh` 发个网页包（App 下次打开自动更新，不用重装）；改了 Java/Bridge → `bash build.sh` 出包（见第五、六节）。
 
 ## 一、目录
 
@@ -30,6 +29,7 @@
 │   ├── scripts/
 │   │   ├── sync_web.sh             把 assets 同步进 iOS / 鸿蒙壳
 │   │   └── deploy_pages.sh         一条命令发「下载页 + /web/ 预览 + 最新 APK」到 gh-pages
+│   │   ├── build_hot.sh            打网页包热更新（assets → zip + version.json，版本号自动 +1）
 │   ├── platforms/{ios,harmony}/    多端壳工程（见文末「多端壳工程」）
 │   └── CHANGELOG.md  README.md
 ├── tools/                          ← 测试与调试脚本（不需要装进 APK）
@@ -151,6 +151,33 @@ bash scripts/deploy_pages.sh         # 发站：site/ + assets→/web/ + 最新 
 
 改了 `assets/` 记得再跑一次 `bash scripts/sync_web.sh`，把前端同步进 `platforms/ios/web` 与 `platforms/harmony/.../rawfile/web`。
 
+## 五之二、网页包热更新（不用重装就能换界面）
+
+栈是「WebView 壳 + 本地网页」，所以只有网页部分能热更；Java 侧（Bridge / TTS / 权限）改了必须出 APK。
+
+**App 侧怎么跑**
+1. 启动时先看 `filesDir/hot/current/index.html` 在不在（还要求同目录有 `.ok`）。在 → 从它加载；不在 → 用内置 `assets`。
+2. 加载地址会带参数：`file://…/index.html?hot=1&webv=3.24.3`（内置时 `hot=0&webv=<APK版本>`），前端靠它显示当前网页版本。
+3. 首屏起来 3 秒后（且距上次检查 ≥6 小时）后台拉 `…/hot/version.json?t=<毫秒>`，比 `web` 与本地版本。
+4. 有新版就下载 zip → **先校验 sha256** → 解压到 `hot/next` → 校验有 `index.html` → 写 `.ok` → 整目录切换（`current` 先改名成 `previous` 留作回滚点）。**下次启动生效**。
+5. 任一步失败都保持原样：sha 不对、包内没有 index.html、`minApp` 高于当前 APK 版本，全都直接放弃。
+6. **白屏回滚**：如果这次是从热更目录加载的，6 秒内前端没调 `Native.bootOk()`，就认定这个包坏了——记进 `meta.json` 的 `badVer`、删掉 `current`、退回内置并立即重载。
+
+**为什么不会丢数据**：`file://` 下换目录不换 origin，localStorage / IndexedDB 是同一份（实测过）。这也是不用「https 虚拟域名 + shouldInterceptRequest」的原因，省掉一层拦截器。
+
+**发一个热更包**
+```bash
+bash scripts/build_hot.sh          # 读 AndroidManifest 的 versionName，网页版本 = 3.24.1、3.24.2 …
+bash scripts/deploy_pages.sh       # 连下载页一起发；会校验 minApp 不高于 APK 版本
+```
+`build_hot.sh` 只在改 `assets/` 时跑。产物：`site/hot/web-<ver>.zip` + `site/hot/version.json`（含 `web / zip / sha256 / size / minApp`），只保留最近 3 个包。
+`deploy_pages.sh` 会把 `site/hot/` 一起推到 gh-pages，所以线上地址是 `…/shuxia-reader/hot/version.json`。
+
+**注意**
+- GitHub Pages 有 CDN 缓存，所以 `version.json` 请求带 `?t=` 查询串绕过缓存；zip 文件名里带版本号，天然不吃旧缓存。
+- 热更的 JS 有完整 Bridge 权限（能发任意 HTTP、写文件），所以更新源必须可信；上架类商店一般不允许动态下发代码，自签侧载没问题。
+- 想在本机验证链路：装好 APK → 设置里点「检查网页更新」→ 提示「已下载 x.y.z，重启 App 生效」→ 杀掉重开 → 关于页应显示「网页包 x.y.z（热更）」。
+
 ## 六、改完怎么验证
 
 ```bash
@@ -166,6 +193,7 @@ python3 tools/test_v321.py            # 阅读页章节排+图标排 / 圆形听
 python3 tools/test_v322.py            # 边读边缓存：请求去重 / 令牌桶限速 / 拦截页不落盘 + 可重试 / 批量缓存
 python3 tools/test_h5_persist.py       # H5（http 访问）存储持久化：源/书架/章节表/TXT 全文重开浏览器后还在
 python3 tools/test_h5_file.py          # file:// 直开的 localStorage / IndexedDB 可用性与重开持久化
+python3 tools/test_hot.py             # 网页包热更新（前端）：版本显示 / 设置入口 / hotCheck 回包 / bootOk
 python3 tools/test_blank_page.py      # 空白页回归
 python3 tools/test_shelf_batch.py     # 书架批量管理
 python3 tools/test_v312.py            # 书源芯片条 / 清空书源

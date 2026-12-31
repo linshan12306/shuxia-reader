@@ -21,6 +21,21 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/download"
 cp -r "$SITE"/. "$STAGE"/
 cp -r "$ROOT/assets" "$STAGE/web"          # H5 在线预览：/web/
+# 热更包（site/hot/）如果存在，校验它要求的 minApp 不能高于本次发布的 APK 版本，
+# 否则 App 会拒绝下载、热更等于白发
+if [ -f "$SITE/hot/version.json" ]; then
+  HOTMIN=$(sed -n 's/.*"minApp":[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' "$SITE/hot/version.json" | head -1)
+  HOTWEB=$(sed -n 's/.*"web":[[:space:]]*"\([^"]*\)".*/\1/p' "$SITE/hot/version.json" | head -1)
+  if [ -n "$HOTMIN" ]; then
+    # 逐段比数字，minApp 高于 APK 版本就是错的
+    if [ "$(printf '%s\n%s\n' "$HOTMIN" "$VER" | sort -V | tail -1)" != "$VER" ]; then
+      echo "!! 热更包 minApp=$HOTMIN 高于 APK 版本 $VER，App 会拒绝安装，先重新跑 build_hot.sh" >&2
+      exit 1
+    fi
+  fi
+  echo "热更包: $HOTWEB（minApp $HOTMIN）随本次一起发布"
+fi
+
 # H5 兜底桥里对外显示的版本串跟着实际版本走，避免页面上写着旧版本
 sed -i "s/web-[0-9.]* · 网页预览/web-$VER · 网页预览/" "$STAGE/web/native-web.js"
 grep -q "web-$VER · 网页预览" "$STAGE/web/native-web.js" || { echo "!! H5 版本串没替换成功" >&2; exit 1; }

@@ -5,6 +5,44 @@ var App = (function () {
   var searchState = null;
   var lastMenuAt = 0;
 
+  /* v3.24 网页包版本：热更时壳会在 URL 上带 ?hot=1&webv=x.y.z；H5 预览没有就走兜底。
+     App 版本（原生）和网页包版本是两条线——改界面只热更网页，改 Bridge 才需要重装 */
+  var WEB = (function () {
+    var o = { ver: '', hot: false, app: '' };
+    try {
+      location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
+        if (!kv) return;
+        var i = kv.indexOf('=');
+        var k = i < 0 ? kv : kv.slice(0, i);
+        var v = i < 0 ? '' : decodeURIComponent(kv.slice(i + 1));
+        if (k === 'webv') o.ver = v;
+        if (k === 'hot') o.hot = v === '1';
+      });
+    } catch (e) {}
+    try {
+      if (window.Native && Native.hotInfo) {
+        var j = JSON.parse(Native.hotInfo());
+        if (j.web) o.ver = j.web;
+        o.hot = !!j.fromDir;
+        o.app = j.app || '';
+      }
+    } catch (e) {}
+    try {
+      if (!o.app) {
+        var v = (window.Native && Native.version) ? String(Native.version()) : '';
+        if (/^\d/.test(v)) o.app = v;
+        else if (v) o.preview = true;   // 浏览器兜底桥会返回 web-3.x，那是 H5 预览不是安装包版本
+      }
+    } catch (e) {}
+    return o;
+  })();
+  function appVer() { return WEB.preview ? 'H5 预览' : (WEB.app || '3.24'); }
+  function webVerText() {
+    if (WEB.preview) return '网页版（浏览器直开，非安装包）';
+    if (WEB.hot) return '网页包 ' + WEB.ver + '（热更）';
+    return '网页包 内置 ' + (WEB.ver || appVer());
+  }
+
   function $(id) { return document.getElementById(id); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -682,8 +720,13 @@ var App = (function () {
       '<div class="t"><b>恢复备份</b><small>选 JSON 备份文件，合并书源、书架和进度</small></div></div>' +
       '<div class="tile"><div class="ico">📚</div>' +
       '<div class="t"><b>书架</b><small>共 ' + cnt + ' 本 · 书源 ' + sc + ' 个</small></div></div>' +
+      '<div class="tile" data-act="hotcheck"><div class="ico">⟳</div>' +
+      '<div class="t"><b>检查网页更新</b><small>不改安装包也能换界面 · ' +
+      (WEB.hot ? '当前热更 ' + WEB.ver : '当前用内置网页') + '</small></div></div>' +
+      '<div class="tile" data-act="hotreset"><div class="ico">↩</div>' +
+      '<div class="t"><b>恢复内置网页</b><small>热更包出问题时回到安装包自带那份</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.23 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.24 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -895,10 +938,25 @@ var App = (function () {
             var name = 'shuxia-backup-' + new Date().toISOString().slice(0, 10) + '.json';
             try { Native.saveFile(name, JSON.stringify(data)); }
             catch (e) { toast('导出失败'); }
+          } else if (a === 'hotcheck') {
+            if (!window.Native || !Native.hotCheck) { toast('这个版本不支持网页热更新'); return; }
+            toast('正在检查网页更新…');
+            window.__hotResult = function (r) {
+              toast((r && r.msg) || (r && r.ok ? '已是最新' : '检查失败'));
+            };
+            try { Native.hotCheck(); } catch (e) { toast('检查失败'); }
+          } else if (a === 'hotreset') {
+            if (!window.Native || !Native.hotReset) { toast('这个版本不支持网页热更新'); return; }
+            confirmSheet('恢复内置网页',
+              '会删掉已下载的网页包，回到安装包里自带的那份。书架、书源、进度、缓存都不受影响，重启 App 生效。',
+              '恢复', function () {
+                try { Native.hotReset(); } catch (e) { toast('操作失败'); }
+              });
           } else if (a === 'about') {
             openMask('<div class="sheet"><header>关于书匣<span class="spacer"></span>' +
               '<button class="icon-btn xclose" data-close aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body">' +
-              '<div class="hint" style="padding:0 4px 10px">版本 3.23<br>纯本地运行：无服务器、无账号、不联网上报。<br>' +
+              '<div class="hint" style="padding:0 4px 10px">' + (WEB.preview ? 'H5 预览（浏览器直开）' : 'App ' + appVer() + '（原生）') + '<br>' + webVerText() + '<br>' +
+              '纯本地运行：无服务器、无账号、不联网上报；只有检查网页更新时会拉一个公开的版本文件。<br>' +
               '书籍、进度、书源全部只存在本机。<br><br>' +
               '本应用仅用于阅读你有权访问的内容，请勿用于侵犯版权。</div></div></div>');
           }
@@ -2794,4 +2852,6 @@ document.addEventListener('DOMContentLoaded', function () {
     try { console.log('书匣', Native.version()); } catch (e) {}
   }
   App.init();
+  // 首屏渲染完成才报 bootOk：热更包若 JS 报错/白屏就报不上，壳会在 6 秒后自动回退内置版本
+  try { if (window.Native && Native.bootOk) Native.bootOk(); } catch (e) {}
 });
