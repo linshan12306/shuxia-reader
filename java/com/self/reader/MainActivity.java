@@ -64,6 +64,15 @@ public class MainActivity extends Activity {
     private String ttsVoiceName = null;    // null = 引擎默认音色
     private float wantBrightness = -1f;   // -1 = 跟随系统
 
+    /* ---------- v3.24 网页包热更新 ---------- */
+    // 检查更新的入口是 GitHub Pages 上的静态 version.json（没有后端、没有账号）
+    private static final String HOT_BASE = "https://linshan12306.github.io/shuxia-reader/hot/";
+    private static final long HOT_CHECK_GAP = 6L * 3600 * 1000;  // 自动检查间隔 6 小时
+    private volatile boolean bootOk = false;   // 前端跑起来才置 true，用来判断热更包是不是白屏
+    private boolean hotFromDir = false;        // 本次是否从热更目录加载
+    private String hotWebVer = "";             // 本次网页包版本
+    private String apkVer = "0";               // APK 原生版本，热更包要求的 minApp 跟它比
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -117,7 +126,21 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        web.loadUrl("file:///android_asset/index.html");
+        // v3.24：优先加载下载好的网页包，没有或坏掉就用内置 assets。
+        // 两种都是 file:// 同一 origin，书架 / 书源 / 缓存 / 进度都不会因为换目录而丢
+        try {
+            String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            if (vn != null && !vn.isEmpty()) apkVer = vn;
+        } catch (Throwable ignored) {}
+        hotFromDir = hotReady();
+        hotWebVer = hotFromDir ? hotAppliedVer() : apkVer;
+        if (hotFromDir) {
+            web.loadUrl("file://" + hotDir().getAbsolutePath() + "/index.html?hot=1&webv=" + Uri.encode(hotWebVer));
+            ui.postDelayed(this::hotBootWatchdog, 6000);   // 6 秒没有 bootOk 认定白屏，自动回退
+        } else {
+            web.loadUrl("file:///android_asset/index.html?hot=0&webv=" + Uri.encode(apkVer));
+        }
+        ui.postDelayed(() -> pool.execute(() -> hotCheck(false)), 3000);   // 首屏起来后再查，不抢带宽
         initTts();
     }
 
@@ -198,6 +221,10 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Throwable ignored) {} tts = null; }
         super.onDestroy();
+    }
+
+    private void toast(final String msg) {
+        ui.post(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show());
     }
 
     private void js(String code) {
@@ -390,6 +417,35 @@ public class MainActivity extends Activity {
             ui.post(() -> { try { if (tts != null) tts.setPitch(ttsPitch); } catch (Throwable ignored) {} });
         }
 
+        /* ---------- v3.24 热更新 ---------- */
+
+        @JavascriptInterface
+        public void bootOk() { bootOk = true; }
+
+        @JavascriptInterface
+        public String hotInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("app", apkVer);
+                o.put("web", hotWebVer);
+                o.put("fromDir", hotFromDir);
+            } catch (Exception ignored) {}
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void hotCheck() { pool.execute(() -> MainActivity.this.hotCheck(true)); }
+
+        @JavascriptInterface
+        public void hotReset() {
+            pool.execute(() -> {
+                HotUtil.deleteTree(hotDir());
+                HotUtil.deleteTree(new File(hotRoot(), "next"));
+                new File(hotRoot(), "applied.json").delete();
+                toast("已回到内置网页，重启 App 生效");
+            });
+        }
+
         @JavascriptInterface
         public String version() {
             try {
@@ -400,6 +456,206 @@ public class MainActivity extends Activity {
                 return "3.16";
             }
         }
+    }
+
+    /* ================= v3.24 网页包热更新 ================= */
+
+    private File hotRoot() {
+        File d = new File(getFilesDir(), "hot");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    private File hotDir() { return new File(hotRoot(), "current"); }
+
+    private boolean hotReady() {
+        return new File(hotDir(), "index.html").exists() && new File(hotDir(), ".ok").exists();
+    }
+
+    private String hotAppliedVer() {
+        try {
+            JSONObject o = new JSONObject(HotUtil.readText(new File(hotRoot(), "applied.json")));
+            String v = o.optString("web", "");
+            return v.isEmpty() ? apkVer : v;
+        } catch (Throwable e) {
+            return apkVer;
+        }
+    }
+
+    private JSONObject hotMeta() {
+        try {
+            return new JSONObject(HotUtil.readText(new File(hotRoot(), "meta.json")));
+        } catch (Throwable e) {
+            return new JSONObject();
+        }
+    }
+
+    private void hotSaveMeta(JSONObject o) {
+        HotUtil.writeText(new File(hotRoot(), "meta.json"), o.toString());
+    }
+
+    /* 热更包加载后 6 秒仍未 bootOk：判为白屏，记下坏版本、退回内置，并立即重载不让用户干瞪眼 */
+    private void hotBootWatchdog() {
+        if (bootOk || !hotFromDir) return;
+        JSONObject meta = hotMeta();
+        try { meta.put("badVer", hotWebVer); } catch (Exception ignored) {}
+        hotSaveMeta(meta);
+        HotUtil.deleteTree(hotDir());
+        new File(hotRoot(), "applied.json").delete();
+        toast("网页包 " + hotWebVer + " 启动失败，已回退内置版本");
+        ui.post(() -> web.loadUrl("file:///android_asset/index.html?hot=0&webv=" + Uri.encode(apkVer)));
+    }
+
+    private void hotReply(boolean ok, String msg) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("ok", ok);
+            o.put("msg", msg);
+            o.put("cur", hotWebVer);
+            o.put("app", apkVer);
+        } catch (Exception ignored) {}
+        js("window.__hotResult&&window.__hotResult(" + o.toString() + ")");
+    }
+
+    private String httpGetText(String url, int timeoutMs) throws Exception {
+        HttpURLConnection c = null;
+        InputStream in = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(timeoutMs);
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            c.setRequestProperty("User-Agent", "shuxia-hot");
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+            in = c.getInputStream();
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            return new String(bo.toByteArray(), Charset.forName("UTF-8"));
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception ignored) {}
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private boolean downloadFile(String url, File out, int timeoutMs) {
+        HttpURLConnection c = null;
+        InputStream in = null;
+        FileOutputStream fo = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(timeoutMs);
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            c.setRequestProperty("User-Agent", "shuxia-hot");
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) return false;
+            in = c.getInputStream();
+            fo = new FileOutputStream(out);
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception ignored) {}
+            try { if (fo != null) fo.close(); } catch (Exception ignored) {}
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /* 检查 → 下载 → sha256 校验 → 解压 → 整目录切换。任何一步不对都保持现状。
+       manual=true 时把结果回给页面（设置里点「检查更新」），否则只在有新版时提示。 */
+    private void hotCheck(boolean manual) {
+        JSONObject meta = hotMeta();
+        long now = System.currentTimeMillis();
+        if (!manual && now - meta.optLong("lastCheck", 0) < HOT_CHECK_GAP) return;
+        try { meta.put("lastCheck", now); } catch (Exception ignored) {}
+        hotSaveMeta(meta);
+
+        String body;
+        try {
+            body = httpGetText(HOT_BASE + "version.json?t=" + now, 8000);
+        } catch (Throwable t) {
+            if (manual) hotReply(false, "连不上更新地址（" + t.getMessage() + "）");
+            return;
+        }
+
+        JSONObject j;
+        try {
+            j = new JSONObject(body);
+        } catch (Throwable t) {
+            if (manual) hotReply(false, "版本文件格式不对");
+            return;
+        }
+
+        String web = j.optString("web", "").trim();
+        String zip = j.optString("zip", "").trim();
+        String sha = j.optString("sha256", "").trim().toLowerCase(Locale.ROOT);
+        String minApp = j.optString("minApp", "").trim();
+
+        if (web.isEmpty() || zip.isEmpty()) {
+            if (manual) hotReply(false, "版本文件里没有 web/zip 字段");
+            return;
+        }
+        if (!minApp.isEmpty() && HotUtil.verCmp(apkVer, minApp) < 0) {
+            if (manual) hotReply(false, "新版网页需要 App " + minApp + "，现在装的是 " + apkVer + "，请先更新安装包");
+            return;
+        }
+        if (HotUtil.verCmp(web, hotWebVer) <= 0) {
+            if (manual) hotReply(true, "已是最新（" + hotWebVer + "）");
+            return;
+        }
+        if (web.equals(meta.optString("badVer", ""))) {
+            if (manual) hotReply(false, web + " 在这台机器上启动失败过，已跳过；可点「恢复内置网页」后重试");
+            return;
+        }
+
+        File tmp = new File(hotRoot(), "dl.zip");
+        String zipUrl = (zip.startsWith("http://") || zip.startsWith("https://")) ? zip : HOT_BASE + zip;
+        if (!downloadFile(zipUrl, tmp, 40000)) {
+            tmp.delete();
+            if (manual) hotReply(false, "下载失败，检查网络后重试");
+            return;
+        }
+        if (!sha.isEmpty() && !sha.equalsIgnoreCase(HotUtil.sha256(tmp))) {
+            tmp.delete();
+            if (manual) hotReply(false, "校验不通过（文件损坏或版本文件不对）");
+            return;
+        }
+
+        File next = new File(hotRoot(), "next");
+        HotUtil.deleteTree(next);
+        next.mkdirs();
+        boolean unzipped = HotUtil.unzip(tmp, next);
+        tmp.delete();
+        if (!unzipped || !new File(next, "index.html").exists()) {
+            HotUtil.deleteTree(next);
+            if (manual) hotReply(false, "包内容不对（没有 index.html）");
+            return;
+        }
+        HotUtil.writeText(new File(next, ".ok"), web);
+
+        // 整目录切换：current → previous（留作回滚点），next → current
+        File prev = new File(hotRoot(), "previous");
+        HotUtil.deleteTree(prev);
+        File cur = hotDir();
+        if (cur.exists()) cur.renameTo(prev);
+        if (!next.renameTo(cur)) {
+            HotUtil.deleteTree(next);
+            if (manual) hotReply(false, "切换目录失败，保持原版本");
+            return;
+        }
+        HotUtil.writeText(new File(hotRoot(), "applied.json"),
+                "{\"web\":" + JSONObject.quote(web) + ",\"at\":" + now + "}");
+
+        if (manual) hotReply(true, "已下载 " + web + "，重启 App 生效");
+        else toast("网页包 " + web + " 已就绪，下次打开生效");
     }
 
     private String doHttp(String method, String url, String headersJson, String body) throws Exception {
