@@ -76,7 +76,8 @@
       } catch (e) { toast('导出失败'); }
     },
 
-    version: function () { return 'web-3.15 · 网页预览'; },
+    // 版本串由 scripts/deploy_pages.sh 部署时按实际版本自动改写，别在这里写死
+    version: function () { return 'web-3.22 · 网页预览'; },
 
     setBrightness: function (v) {
       var f = document.documentElement.style;

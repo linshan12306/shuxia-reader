@@ -21,6 +21,9 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/download"
 cp -r "$SITE"/. "$STAGE"/
 cp -r "$ROOT/assets" "$STAGE/web"          # H5 在线预览：/web/
+# H5 兜底桥里对外显示的版本串跟着实际版本走，避免页面上写着旧版本
+sed -i "s/web-[0-9.]* · 网页预览/web-$VER · 网页预览/" "$STAGE/web/native-web.js"
+grep -q "web-$VER · 网页预览" "$STAGE/web/native-web.js" || { echo "!! H5 版本串没替换成功" >&2; exit 1; }
 cp "$APK" "$STAGE/download/shuxia-v$VER.apk"
 cp "$APK" "$STAGE/download/shuxia-latest.apk"
 touch "$STAGE/.nojekyll"
