@@ -260,7 +260,13 @@ var Source = (function () {
       throw new Error('这个源用脚本拼图片，书匣跑不了它的脚本');
     }
     if (looksLikeCode(t)) throw new Error('这个源用脚本取正文，书匣不支持这种写法');
-    if (t.length < 30) throw new Error('正文为空');
+    if (t.length < 30) {
+      // 正文规则没取到字：这个页面本身可能就是图集（老书源导入时丢了 type，或有声/漫画站）。
+      // 兜底再抽一次图，能抽到就当漫画看，抽不到才报空章。
+      var im2 = extractImgs(res.body, c.baseUrl);
+      if (im2.length >= 2) return IMG_FLAG + '\n' + im2.join('\n');
+      throw new Error('正文为空');
+    }
     return t;
   }
 

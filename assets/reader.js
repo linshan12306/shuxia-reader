@@ -819,7 +819,10 @@ var Reader = (function () {
         // 源给的字数不足（空章 / 被拦截页 / 缺页）：按加载失败处理并给重试入口。
         // 不 render 空页——留上一章正文在原地，免得读者以为整本书坏了。
         if (/正文为空/.test(e && e.message || '')) {
-          $('rdLoad').textContent = '这一章没取到正文（源可能拦截或缺页），点此重试';
+          // 带上源名：多源换源的书，得让用户知道是哪条源不给字
+          var _s = st.book && st.book.sourceId ? Store.getSource(st.book.sourceId) : null;
+          var _sn = (_s && _s.bookSourceName) || '';
+          $('rdLoad').textContent = '这一章没取到正文' + (_sn ? '（源：' + _sn + '）' : '') + '，点此重试';
           $('rdLoad').onclick = function (ev) { if (ev) ev.stopPropagation(); load(i, r); };
           return;
         }
