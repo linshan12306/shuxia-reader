@@ -18,7 +18,7 @@ for a in "$@"; do
   esac
 done
 
-FAST_LIST="test_v321.py test_v322.py test_hot.py test_v324_keys.py test_blank_page.py"
+FAST_LIST="test_v321.py test_v322.py test_hot.py test_v324_keys.py test_blank_page.py test_comic.py"
 
 files=$(ls "$CHAT"/tools/test_*.py 2>/dev/null | sort)
 if [ "$FAST" = 1 ]; then

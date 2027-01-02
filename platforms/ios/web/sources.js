@@ -244,8 +244,69 @@ var Source = (function () {
     if (/^\s*[\[{]/.test(res.body)) c.json = res.body;
     var t = Engine.textOf(src.ruleContent.content, doc, c);
     t = clean(t);
+    // 漫画源：规则是 JS 拼图列表，书匣跑不了整段脚本（或不支持 Java 类），
+    // 抓出来的是页面里的代码残渣。此时别把代码当正文显示，直接抽图走漫画模式。
+    if (isComicLike(src, book, t)) {
+      var imgs = extractImgs(res.body, c.baseUrl);
+      if (imgs.length) return IMG_FLAG + '\n' + imgs.join('\n');
+    }
     if (t.length < 30) throw new Error('正文为空');
     return t;
+  }
+
+  var IMG_FLAG = '#!imgs';
+
+  // 代码残渣特征：变量声明 / 函数 / 比较运算符密集，且几乎没中文正文
+  function looksLikeCode(t) {
+    if (!t) return false;
+    var cn = (t.match(/[\u4e00-\u9fa5]/g) || []).length;
+    var codeHits = (t.match(/(^|\s)(var|let|const|function|return|if\s*\(|while\s*\(|for\s*\()/g) || []).length;
+    var opHits = (t.match(/=>|===|!==|\.exec\(|\.push\(|\.test\(|\[\^/g) || []).length;
+    if (cn <= 3 && (codeHits + opHits) >= 2) return true;
+    return t.length > 60 && cn / t.length < 0.02 && (codeHits + opHits) >= 2;
+  }
+
+  function isComicLike(src, book, t) {
+    if (src && Number(src.type) === 2) return true;
+    if (book && book.comic) return true;
+    return looksLikeCode(t);
+  }
+
+  // 从整页 HTML 里抽漫画图片地址（保序、去重、滤掉图标/广告小图）
+  var IMG_SKIP = /(logo|avatar|icon|favicon|qrcode|qr[_-]|banner|advert|ads?[\/_.-]|spacer|blank\.|pixel|1x1|loading|placeholder|thumb|emoji|sprite|nav[_-]|header|footer|button|btn[_-]|share|weixin|wechat|alipay|qq[_-]?logo)/i;
+
+  function extractImgs(html, baseUrl, limit) {
+    var s = String(html || '');
+    var out = [], seen = {};
+    limit = limit || 120;
+    function push(u) {
+      if (out.length >= limit) return;
+      u = String(u == null ? '' : u).trim().replace(/^["']|["']$/g, '').replace(/\\\//g, '/');
+      if (!u || /^(data:|blob:|javascript:|about:)/i.test(u)) return;
+      if (!/^https?:\/\//i.test(u)) {
+        try { u = Engine.abs(u, baseUrl); } catch (e) { return; }
+      }
+      if (!/^https?:\/\//i.test(u) || u.length < 12) return;
+      var isImgExt = /\.(jpe?g|png|webp|gif|avif|bmp)(\?|#|$)/i.test(u);
+      var looksImgPath = /\/(img|image|images|pic|pics|photo|chapter|comic|manga|manhua)\//i.test(u);
+      if (!isImgExt && !looksImgPath) return;
+      if (IMG_SKIP.test(u)) return;
+      if (seen[u]) return;
+      seen[u] = 1;
+      out.push(u);
+    }
+    // 1) <img> 标签：懒加载属性优先
+    var reImg = /<img\b[^>]*>/gi, m;
+    while ((m = reImg.exec(s))) {
+      var am = /(?:data-original|data-src|data-lazy-src|data-echo|data-url|data-original-src|srcset|src)\s*=\s*["']([^"']+)["']/i.exec(m[0]);
+      if (am) push(am[1].split(/\s+/)[0]);
+    }
+    // 2) 脚本 / JSON 里拼出来的图片地址
+    if (out.length < 3) {
+      var reUrl = /["'](https?:\/\/[^"'\s<>]+?\.(?:jpe?g|png|webp|gif|avif)(?:\?[^"'\s<>]*)?)["']/gi, m2;
+      while ((m2 = reUrl.exec(s))) push(m2[1]);
+    }
+    return out;
   }
 
   function clean(t) {

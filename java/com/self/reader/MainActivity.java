@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
                     int n, total = 0;
                     while ((n = in.read(buf)) > 0) {
                         total += n;
-                        if (total > 700000) break;
+                        if (total > 4000000) break;   // 漫画单页常 300KB~1MB，700KB 会把图截断成破图
                         bo.write(buf, 0, n);
                     }
                     in.close();

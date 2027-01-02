@@ -350,7 +350,8 @@ var Reader = (function () {
     var o = overallInfo();
     if (pg) {
       var t = '第 ' + (st.idx + 1) + '/' + o.n + ' 章 · 全书 ' + fmtPct(o.overall);
-      if (isPaged()) t += ' · 本章 ' + (st.page + 1) + '/' + st.total + ' 页';
+      if (root && root.classList.contains('rd-comic')) t += ' · 共 ' + (st.comicCount || 0) + ' 张';
+      else if (isPaged()) t += ' · 本章 ' + (st.page + 1) + '/' + st.total + ' 页';
       pg.textContent = t;
     }
     var ct = $('rdChapTxt');
@@ -520,7 +521,8 @@ var Reader = (function () {
 
   function render(text, ratio) {
     var box = $('rdText');
-    if (root) root.classList.remove('rd-cbz');
+    if (String(text || '').indexOf('#!imgs') === 0) { renderComic(text, ratio); return; }
+    if (root) root.classList.remove('rd-cbz', 'rd-comic');
     var paras = String(text || '').split(/\n+/).filter(function (s) { return s.trim(); });
     var hl = notesFor(st.idx);
     var html = '';
@@ -570,6 +572,121 @@ var Reader = (function () {
         syncScrollProgress();
       });
     }
+  }
+
+  /* ---------- 在线漫画：一章 = 一列竖图，整页滚动 ---------- */
+  var CMAX = 3, comicSeq = 0, comicTags = {}, comicRun = 0, comicQ = [], comicObs = null;
+
+  function comicGet(url) {
+    return new Promise(function (resolve) {
+      if (!(window.Native && window.Native.getImage)) return resolve(null);
+      var s = Store.getSource((st.book && st.book.sourceId) || '');
+      var tag = 'cm' + (++comicSeq);
+      comicTags[tag] = resolve;
+      try { window.Native.getImage(url, JSON.stringify((s && s.headers) || {}), tag); }
+      catch (e) { delete comicTags[tag]; return resolve(null); }
+      // 30 秒拿不到就当失败，直连兜底，别让整章卡住
+      setTimeout(function () {
+        if (comicTags[tag]) { delete comicTags[tag]; resolve(null); }
+      }, 30000);
+    });
+  }
+  window.__comicCover = function (tag, data) {
+    var r = comicTags[tag];
+    if (!r) return;
+    delete comicTags[tag];
+    r(data || null);
+  };
+
+  function comicReset() {
+    Object.keys(comicTags).forEach(function (k) {
+      var r = comicTags[k]; delete comicTags[k];
+      try { r(null); } catch (e) {}
+    });
+    comicQ = []; comicRun = 0;
+    if (comicObs) { comicObs.disconnect(); comicObs = null; }
+  }
+
+  function comicPump() {
+    while (comicRun < CMAX && comicQ.length) {
+      var im = comicQ.shift();
+      if (!im || !im.isConnected) continue;
+      comicRun++;
+      (function (img) {
+        var u = img.getAttribute('data-src');
+        function done(data) {
+          if (img.isConnected) {
+            // 原生取图带 Referer，取不到（或被截断）就直连兜底
+            img.onerror = function () {
+              img.onerror = null;
+              if (String(img.src).slice(0, 5) === 'data:') img.src = u;
+            };
+            img.src = data || u;
+            img.classList.remove('loading');
+          }
+          comicRun = Math.max(0, comicRun - 1);
+          comicPump();
+        }
+        comicGet(u).then(done, function () { done(null); });
+      })(im);
+    }
+  }
+
+  function comicQueue(img) {
+    if (!img || img.getAttribute('data-queued')) return;
+    img.setAttribute('data-queued', '1');
+    img.classList.add('loading');
+    comicQ.push(img);
+    comicPump();
+  }
+
+  function renderComic(text, ratio) {
+    var box = $('rdText');
+    var urls = String(text || '').split('\n').slice(1).map(function (s) { return s.trim(); }).filter(Boolean);
+    comicReset();
+    if (root) { root.classList.add('rd-comic'); root.classList.remove('rd-cbz'); }
+    var ch = st.chs && st.chs[st.idx];
+    if (ch) $('rdTitle').textContent = ch.t;
+    if (st.book) $('rdBook').textContent = st.book.title;
+    updateMarkBtn();
+    if (!urls.length) {
+      box.innerHTML = '<p class="rd-empty">本章没取到漫画图，试试上一话或换源</p>';
+    } else {
+      var html = '<div class="rd-imgs">';
+      for (var i = 0; i < urls.length; i++) {
+        html += '<div class="rd-imgq"><img data-src="' + esc(urls[i]) + '" alt="第 ' + (i + 1) + ' 张"></div>';
+      }
+      html += '</div>';
+      box.innerHTML = html;
+    }
+    st.total = 1; st.page = 0;
+    st.comicCount = urls.length;
+    $('rdLoad').textContent = '';
+    var c = Store.cfg, t = THEMES[c.theme] || THEMES.light;
+    root.style.background = t.bg;
+    $('rdTitle').style.color = t.fg;
+    $('rdLoad').style.color = t.sub;
+    layoutScroll();                      // 漫画不分栏、不分页，强制整页滚动
+    var inner = $('rdInner'), sc = $('rdScroll');
+    if (inner) { inner.style.padding = '52px 0 40px'; }
+    if (!urls.length) { paintPageInfo(); return; }
+    var imgs = box.querySelectorAll('img[data-src]');
+    if (window.IntersectionObserver && sc) {
+      comicObs = new IntersectionObserver(function (es) {
+        es.forEach(function (en) {
+          if (en.isIntersecting) { comicQueue(en.target); comicObs.unobserve(en.target); }
+        });
+      }, { root: sc, rootMargin: '800px 0px' });
+      for (var j = 0; j < imgs.length; j++) comicObs.observe(imgs[j]);
+      comicQueue(imgs[0]);
+    } else {
+      for (var k = 0; k < imgs.length; k++) comicQueue(imgs[k]);
+    }
+    requestAnimationFrame(function () {
+      var max = sc.scrollHeight - sc.clientHeight;
+      sc.scrollTop = max > 0 ? max * (ratio || 0) : 0;
+      syncScrollProgress();
+    });
   }
 
   /* ---------- 进度 ---------- */
@@ -647,6 +764,7 @@ var Reader = (function () {
   async function load(i, ratio) {
     if (!st.book) return;
     if (i < 0 || i >= st.chs.length) { toast(i < 0 ? '已经是第一章' : '已经是最后一章'); return; }
+    if (i !== st.idx) comicReset();
     if (st.localPages) { st.idx = i; renderPage(i); return; }
     var book = st.book, bid = book.id, chs = st.chs, gen = st.gen;
     var seq = ++st.loadSeq;
@@ -930,6 +1048,7 @@ var Reader = (function () {
     setKeyCapture(false);
     root.classList.add('hidden');
     root.classList.remove('ui-on');
+    comicReset();
     document.body.style.overflow = '';
     if (window.App && App.onReaderClose) App.onReaderClose();
   }
@@ -1371,7 +1490,7 @@ var Reader = (function () {
       var t = p.textContent.replace(/\s+/g, ' ').trim();
       if (t && t.length > 1) { arr.push(t); els.push(p); }
     });
-    if (!arr.length) { stopTts(true); toast('本章暂无正文'); return; }
+    if (!arr.length) { stopTts(true); toast(root && root.classList.contains('rd-comic') ? '漫画章节不支持朗读' : '本章暂无正文'); return; }
     clearSpeaking();
     tts.paras = arr;
     tts.els = els;

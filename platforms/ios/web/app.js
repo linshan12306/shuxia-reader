@@ -36,7 +36,7 @@ var App = (function () {
     } catch (e) {}
     return o;
   })();
-  function appVer() { return WEB.preview ? 'H5 预览' : (WEB.app || '3.25'); }
+  function appVer() { return WEB.preview ? 'H5 预览' : (WEB.app || '3.26'); }
   function webVerText() {
     if (WEB.preview) return '网页版（浏览器直开，非安装包）';
     if (WEB.hot) return '网页包 ' + WEB.ver + '（热更）';
@@ -319,7 +319,11 @@ var App = (function () {
     pumpCovers();
   }
 
-  window.__cover = function (tag, data) { coverDone(tag, data); };
+  window.__cover = function (tag, data) {
+    // 同一个原生回调，两条管线共用：封面缓存不认识这个 tag 就交给漫画阅读
+    if (!coverTag[tag]) { if (window.__comicCover) window.__comicCover(tag, data); return; }
+    coverDone(tag, data);
+  };
 
   function renderKeepScroll() {
     var lv = curLayer();
@@ -726,7 +730,7 @@ var App = (function () {
       '<div class="tile" data-act="hotreset"><div class="ico">↩</div>' +
       '<div class="t"><b>恢复内置网页</b><small>热更包出问题时回到安装包自带那份</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.25 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.26 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -1717,6 +1721,7 @@ var App = (function () {
         bookSourceName: s.bookSourceName,
         bookSourceUrl: s.bookSourceUrl || '',
         bookSourceGroup: s.bookSourceGroup || '',
+        type: Number(s.bookSourceType != null ? s.bookSourceType : s.type) || 0,
         enabled: s.enabled !== false,
         searchUrl: s.searchUrl || '',
         exploreUrl: s.exploreUrl || '',
