@@ -36,7 +36,7 @@ var App = (function () {
     } catch (e) {}
     return o;
   })();
-  function appVer() { return WEB.preview ? 'H5 预览' : (WEB.app || '3.24'); }
+  function appVer() { return WEB.preview ? 'H5 预览' : (WEB.app || '3.25'); }
   function webVerText() {
     if (WEB.preview) return '网页版（浏览器直开，非安装包）';
     if (WEB.hot) return '网页包 ' + WEB.ver + '（热更）';
@@ -726,7 +726,7 @@ var App = (function () {
       '<div class="tile" data-act="hotreset"><div class="ico">↩</div>' +
       '<div class="t"><b>恢复内置网页</b><small>热更包出问题时回到安装包自带那份</small></div></div>' +
       '<div class="tile" data-act="about"><div class="ico">ℹ</div>' +
-      '<div class="t"><b>关于书匣</b><small>v3.24 · 纯本地，无服务器、无账号</small></div></div>' +
+      '<div class="t"><b>关于书匣</b><small>v3.25 · 纯本地，无服务器、无账号</small></div></div>' +
       '</div>' +
       '<div class="hint" style="padding:6px 14px 24px">仅用于阅读你合法拥有的内容（本地 TXT / 你有权访问的书源）。' +
       '请勿用于侵犯版权。</div></div></div>';
@@ -1646,7 +1646,7 @@ var App = (function () {
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
     imp.url = u; imp.loading = true; imp.err = ''; imp.list = []; render();
     try {
-      var res = await Engine.http(u, { headers: { 'Accept': 'application/json,text/plain,*/*' } });
+      var res = await Engine.http(u, { headers: { 'Accept': 'application/json,text/plain,*/*' }, timeout: 90000 });
       if (!res.body) throw new Error('请求失败 HTTP ' + res.status);
       var list = parseSourceList(res.body);
       if (!list.length) throw new Error('JSON 里没有找到书源');

@@ -238,11 +238,11 @@ public class MainActivity extends Activity {
     public class Bridge {
         @JavascriptInterface
         public void http(final String id, final String method, final String url,
-                         final String headersJson, final String body) {
+                         final String headersJson, final String body, final String timeoutMs) {
             pool.execute(() -> {
                 String out;
                 try {
-                    out = doHttp(method, url, headersJson, body);
+                    out = doHttp(method, url, headersJson, body, timeoutMs);
                 } catch (Throwable t) {
                     JSONObject o = new JSONObject();
                     try {
@@ -658,7 +658,7 @@ public class MainActivity extends Activity {
         else toast("网页包 " + web + " 已就绪，下次打开生效");
     }
 
-    private String doHttp(String method, String url, String headersJson, String body) throws Exception {
+    private String doHttp(String method, String url, String headersJson, String body, String timeoutMs) throws Exception {
         String host = "";
         try {
             host = new URL(url).getHost();
@@ -667,7 +667,14 @@ public class MainActivity extends Activity {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(true);
         c.setConnectTimeout(10000);
-        c.setReadTimeout(15000);
+        int readTimeout = 15000;
+        if (timeoutMs != null && !timeoutMs.trim().isEmpty()) {
+            try {
+                // 拉取大文件（书源合集/备份）时前端会传更长超时，这里以较大者为准，避免慢网络下 15s 就断
+                readTimeout = Math.max(15000, Integer.parseInt(timeoutMs.trim()));
+            } catch (NumberFormatException ignored) {}
+        }
+        c.setReadTimeout(readTimeout);
         c.setRequestMethod(method == null ? "GET" : method.toUpperCase());
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
         c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");

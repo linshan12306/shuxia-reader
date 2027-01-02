@@ -91,7 +91,7 @@ var Engine = (function () {
         try { resolve(JSON.parse(json)); } catch (e) { reject(e); }
       };
       try {
-        Native.http(id, opt.method || 'GET', url, JSON.stringify(opt.headers || {}), opt.body || null);
+        Native.http(id, opt.method || 'GET', url, JSON.stringify(opt.headers || {}), opt.body || null, opt.timeout || 0);
       } catch (e) {
         done = true; clearTimeout(timer);
         e.net = true;
