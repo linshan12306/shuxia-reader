@@ -1646,8 +1646,10 @@ var App = (function () {
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
     imp.url = u; imp.loading = true; imp.err = ''; imp.list = []; render();
     try {
-      var res = await Engine.http(u, { headers: { 'Accept': 'application/json,text/plain,*/*' }, timeout: 90000 });
+      var res = await Engine.http(u, { headers: { 'Accept': 'application/json,text/plain,*/*' }, timeout: 90000, force: true });
+      if (!res.ok && res.status >= 400) throw new Error('HTTP ' + res.status + '（链接失效或文件不存在）');
       if (!res.body) throw new Error('请求失败 HTTP ' + res.status);
+      if (/^\s*</.test(res.body)) throw new Error('返回的是网页不是 JSON（链接可能已失效）');
       var list = parseSourceList(res.body);
       if (!list.length) throw new Error('JSON 里没有找到书源');
       applyParsed(list, 'url');

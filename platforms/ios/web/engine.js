@@ -40,11 +40,14 @@ var Engine = (function () {
       if (inflight[key]) return inflight[key];
     }
     var h = hostOf(url);
-    if (h && badHost[h] > Date.now()) {
-      var e0 = new Error('站点无响应，已跳过');
+    // force：用户主动操作（如手动点「拉取书源」）不吃黑名单。
+    // 否则他刚失败一次、45 秒内再点重试，会被直接跳过、误以为站点挂了。
+    if (h && badHost[h] > Date.now() && !opt.force) {
+      var e0 = new Error('站点刚才连接失败，冷却中（' + Math.ceil((badHost[h] - Date.now()) / 1000) + ' 秒后可再试）');
       e0.net = true;
       return Promise.reject(e0);
     }
+    if (opt.force && h) delete badHost[h];
 
     var p = new Promise(function (resolve, reject) {
       reqQ.push({ url: url, opt: opt, resolve: resolve, reject: reject });
@@ -91,7 +94,13 @@ var Engine = (function () {
         try { resolve(JSON.parse(json)); } catch (e) { reject(e); }
       };
       try {
-        Native.http(id, opt.method || 'GET', url, JSON.stringify(opt.headers || {}), opt.body || null, opt.timeout || 0);
+        // 第 6 个参数（超时毫秒）只有 3.25 以后的壳认识；旧壳上多传参数会抛错，
+        // 这里回退成 5 参调用，避免「新网页包 + 旧 APK」时所有请求直接挂掉
+        try {
+          Native.http(id, opt.method || 'GET', url, JSON.stringify(opt.headers || {}), opt.body || null, opt.timeout || 0);
+        } catch (eArg) {
+          Native.http(id, opt.method || 'GET', url, JSON.stringify(opt.headers || {}), opt.body || null);
+        }
       } catch (e) {
         done = true; clearTimeout(timer);
         e.net = true;
