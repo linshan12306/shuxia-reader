@@ -396,6 +396,11 @@ var Engine = (function () {
     rule = String(rule == null ? '' : rule).trim();
     if (!rule) return [];
 
+    // <js>…</js> 整段脚本（Legado 里很常见的写法，和 JS: 等价）。
+    // 必须放在 && / || 拆分之前：脚本里本身就有 &&，先拆会把代码切碎。
+    var mjs = rule.match(/^<js>([\s\S]*)<\/js>$/i);
+    if (mjs) return evalJS(mjs[1], bases, ctx, '');
+
     // 多条规则拼接
     if (rule.indexOf('&&') > 0) {
       var acc = [];

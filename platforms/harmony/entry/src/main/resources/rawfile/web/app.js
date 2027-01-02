@@ -412,7 +412,7 @@ var App = (function () {
   }
   function viewSig(c) {
     if (c.name === 'shelf') {
-      return Store.cfg.shelfView + '|' + shelfGroup + '|' + groupsOf().join('+') + '|' + (Store.cfg.shelfSort || 'read') + '|' + Store.books().map(function (b) {
+      return Store.cfg.shelfView + '|' + (Store.cfg.shelfMedia || 'all') + '|' + shelfGroup + '|' + groupsOf().join('+') + '|' + (Store.cfg.shelfSort || 'read') + '|' + Store.books().map(function (b) {
         var off = Offline.status(b.id);         // 离线角标也算数据的一部分，缓存完要能刷出来
         return b.id + ':' + (b.ci || 0) + ':' + (b.percent || 0) + ':' + (b.cover ? 1 : 0) +
           ':' + (off ? (off.all ? 'a' : (off.done || 0)) : '') + ':' + (b.upd || 0) + ':' + (b.group || '');
@@ -494,9 +494,10 @@ var App = (function () {
       '<div class="cv">' +
       '<img data-cv="' + esc(b.cover || '') + '" data-sid="' + esc(b.sourceId || '') + '" alt="">' +
       '<div class="ph"><span>' + esc(b.title) + '</span></div>' +
-      (b.type === 'local' ? '<div class="corner">' + (b.fmt === 'cbz' ? '漫画' : '本地') + '</div>'
-        : (b.upd > 0 ? '<div class="corner upd">更新 ' + b.upd + '</div>'
-          : ((Offline.meta(b.id) || {}).all ? '<div class="corner off">离线</div>' : ''))) +
+      (mediaOf(b) === 'comic' ? '<div class="corner comic">漫画</div>'
+        : (b.type === 'local' ? '<div class="corner">本地</div>'
+          : (b.upd > 0 ? '<div class="corner upd">更新 ' + b.upd + '</div>'
+            : ((Offline.meta(b.id) || {}).all ? '<div class="corner off">离线</div>' : '')))) +
       '<div class="pg">' + label + '</div>' +
       '</div>' +
       '<div class="bt">' + esc(b.title) + '</div>' +
@@ -592,6 +593,17 @@ var App = (function () {
   }
   var SORTS = [['read', '最近阅读'], ['added', '加入时间'], ['title', '书名']];
 
+  /* ---------- 书架媒体类型：小说 / 漫画 ---------- */
+  // 漫画判定：本地 CBZ、阅读时回写的 comic 标记、或来自漫画源（type=2）。
+  // 老数据没有这些字段时，一律当小说，不误伤。
+  function mediaOf(b) {
+    if (!b) return 'book';
+    if (b.media === 'comic' || b.comic === true || b.fmt === 'cbz') return 'comic';
+    var s = b.sourceId ? Store.getSource(b.sourceId) : null;
+    if (s && Number(s.type) === 2) return 'comic';
+    return 'book';
+  }
+
   /* ---------- 书架分组 ---------- */
   var shelfGroup = '';                       // ''=全部，'__none'=未分组，其他=组名
   function groupsOf() {
@@ -610,20 +622,38 @@ var App = (function () {
     }).join('') + '</div>';
   }
 
+  function mediaBarHTML() {
+    var m = Store.cfg.shelfMedia || 'all';
+    var cnt = { all: Store.books().length, book: 0, comic: 0 };
+    Store.books().forEach(function (b) { cnt[mediaOf(b)]++; });
+    var items = [['all', '全部'], ['book', '小说'], ['comic', '漫画']];
+    return '<div class="cat-bar media-bar">' + items.map(function (o) {
+      var n = cnt[o[0]];
+      return '<span class="cat' + (m === o[0] ? ' on' : '') + '" data-media="' + o[0] + '">' +
+        o[1] + (o[0] !== 'all' && n ? ' ' + n : '') + '</span>';
+    }).join('') + '</div>';
+  }
+
   function viewShelf() {
     var all = shelfSortBooks(Store.books());
+    var media = Store.cfg.shelfMedia || 'all';
     var books = all.filter(function (b) {
+      if (media !== 'all' && mediaOf(b) !== media) return false;
       if (!shelfGroup) return true;
       if (shelfGroup === '__none') return !b.group;
       return b.group === shelfGroup;
     });
+    var mbar = all.length ? mediaBarHTML() : '';
     var gbar = books.length || all.length ? groupBarHTML(all) : '';
     var grid = Store.cfg.shelfView !== 'list';
     var cards = books.map(grid ? gridCard : listRow).join('');
-    var body = books.length
-      ? '<div class="shelf' + (grid ? '' : ' as-list') + '">' + cards + '</div>'
+    var emptyHtml = media === 'comic'
+      ? '<div class="empty"><div class="big">🖼️</div>还没有漫画<br>导入 CBZ 漫画包，或从漫画源添加书籍</div>'
       : '<div class="empty"><div class="big">📚</div>书架还是空的<br>导入本地 TXT，或添加在线书籍' +
         '<div><span class="act" id="emptyAdd">导入 / 添加</span></div></div>';
+    var body = books.length
+      ? '<div class="shelf' + (grid ? '' : ' as-list') + '">' + cards + '</div>'
+      : emptyHtml;
 
     var head = '<header class="appbar"><h1>书架</h1>' +
         '<span class="sub">' + (books.length ? books.length + ' 本' : '') + '</span>' +
@@ -637,7 +667,7 @@ var App = (function () {
         '<button class="ibtn txt" id="selAll">全选</button></header>';
     var ops = '<div class="shelf-ops"><button class="btn danger" id="selDel" disabled>删除</button></div>';
     return '<div class="screen has-tab' + (shelfEdit ? ' editing' : '') + '">' + head +
-      (shelfEdit ? '' : gbar) + '<div class="scroll">' + body + '</div>' + ops + '</div>';
+      (shelfEdit ? '' : mbar + gbar) + '<div class="scroll">' + body + '</div>' + ops + '</div>';
   }
 
   /* ================= 搜索 ================= */
@@ -798,6 +828,15 @@ var App = (function () {
           else { Store.cfg.shelfView = Store.cfg.shelfView === 'list' ? 'grid' : 'list'; Store.saveCfg(); render(); }
         });
       };
+      qsa('[data-media]').forEach(function (el) {
+        el.onclick = function () {
+          var m = el.dataset.media;
+          Store.cfg.shelfMedia = m === Store.cfg.shelfMedia ? 'all' : m;
+          Store.saveCfg();
+          if (m !== 'all' && shelfGroup) shelfGroup = '';   // 切媒体类型时退出分组，避免两层筛选互相干扰
+          render();
+        };
+      });
       qsa('[data-g]').forEach(function (el) {
         el.onclick = function () {
           var g = el.dataset.g;
@@ -1562,7 +1601,7 @@ var App = (function () {
   }
 
   /* ================= 书源导入（选择页） ================= */
-  function blankImp() { return { url: '', loading: false, err: '', list: [], picked: {}, raw: '', from: '' }; }
+  function blankImp() { return { url: '', loading: false, err: '', list: [], picked: {}, raw: '', from: '', name: '' }; }
   var imp = blankImp();
   function resetImp() { imp = blankImp(); }
 
@@ -1581,6 +1620,7 @@ var App = (function () {
           bookSourceName: x.bookSourceName || x.name || (x.bookSourceUrl || '').replace(/^https?:\/\//, '').split('/')[0] || '未命名书源',
           bookSourceUrl: x.bookSourceUrl || x.url || x.sourceUrl || '',
           bookSourceGroup: x.bookSourceGroup || x.group || '',
+          type: Number(x.bookSourceType != null ? x.bookSourceType : (x.type != null ? x.type : 0)) || 0,
           enabled: x.enabled !== false,
           searchUrl: x.searchUrl || '',
           exploreUrl: x.exploreUrl || '',
@@ -1592,6 +1632,12 @@ var App = (function () {
           headers: x.headers || null
         };
       });
+  }
+
+  // 书源类型：1 音频 / 2 漫画 / 4 短剧（Legado 约定），0/空=文本
+  function TypeTag(t) {
+    t = Number(t) || 0;
+    return t === 2 ? '漫画 · ' : (t === 1 ? '音频 · ' : (t === 4 ? '短剧 · ' : ''));
   }
 
   function impHost(u) {
@@ -1606,7 +1652,12 @@ var App = (function () {
       '<button class="btn solid" id="impFetch">拉取</button></div>' +
       '<div class="hint">支持单条对象、数组，或带 sources/data 字段的书源合集。拉取后可在下方勾选要导入的源。</div></div>';
 
-    if (imp.loading) body += '<div class="loading"><span class="spin"></span>正在拉取书源列表…</div>';
+    body += '<div class="imp-card">' +
+      '<div class="imp-lab">本地 JSON 文件</div>' +
+      '<div class="imp-url"><button class="btn solid" id="impFile" style="width:100%">选择 JSON 文件…</button></div>' +
+      '<div class="hint">手机里的 .json 书源文件（从微信/QQ/下载目录选都行），不用先上传到网上。</div></div>';
+
+    if (imp.loading) body += '<div class="loading"><span class="spin"></span>正在读取书源列表…</div>';
     if (imp.err) body += '<div class="err-box">' + esc(imp.err) + '</div>';
 
     if (imp.list.length) {
@@ -1616,10 +1667,11 @@ var App = (function () {
           '<div class="ck">' + (on ? '✓' : '') + '</div>' +
           '<div class="t"><b>' + esc(x.bookSourceName) + '</b>' +
           '<small>' + esc((x.bookSourceGroup ? x.bookSourceGroup + ' · ' : '') + (impHost(x.bookSourceUrl) || x.bookSourceUrl || '')) + '</small></div>' +
-          '<span class="imp-tag">' + (x.searchUrl ? '搜索' : '') + (x.exploreUrl ? ' · 发现' : '') + '</span></div>';
+          '<span class="imp-tag">' + TypeTag(x.type) + (x.searchUrl ? '搜索' : '') + (x.exploreUrl ? ' · 发现' : '') + '</span></div>';
       }).join('');
       var n = Object.keys(imp.picked).filter(function (k) { return imp.picked[k]; }).length;
-      body += '<div class="imp-head"><span>共 ' + imp.list.length + ' 个源，已选 ' + n + ' 个</span>' +
+      body += '<div class="imp-head"><span>共 ' + imp.list.length + ' 个源，已选 ' + n + ' 个' +
+        (imp.from === 'file' && imp.name ? '（' + esc(imp.name) + '）' : '') + '</span>' +
         '<span class="act" id="impAll">' + (n === imp.list.length ? '取消全选' : '全选') + '</span></div>' +
         '<div class="imp-list">' + rows + '</div>';
       body += '<div class="imp-foot"><button class="btn-main" id="impDo"' + (n ? '' : ' disabled') + '>一键导入 ' + n + ' 个书源</button></div>';
@@ -1664,7 +1716,46 @@ var App = (function () {
     }
   }
 
+  /* 从手机本地选一个 .json 书源文件：不用先传网上，直接读盘解析 */
+  function impPickFile() {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.json,.txt,application/json,text/plain';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      setTimeout(function () { inp.remove(); }, 100);
+      if (f) impReadFile(f);
+    };
+    inp.click();
+  }
+
+  function impReadFile(f) {
+    imp.loading = true; imp.err = ''; imp.list = []; render();
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var txt = decodeText(fr.result);          // 兼容 UTF-8 / 带 BOM / GBK 的文件
+        var list = parseSourceList(txt);
+        if (!list.length) throw new Error('没有找到书源');
+        imp.name = f.name || '';
+        applyParsed(list, 'file');
+      } catch (e) {
+        imp.loading = false;
+        imp.err = '读取失败：' + (e.message || e) + '（确认是书源 JSON 文件）';
+        render();
+      }
+    };
+    fr.onerror = function () {
+      imp.loading = false; imp.err = '读取文件失败'; render();
+    };
+    fr.readAsArrayBuffer(f);
+  }
+
   function bindImport() {
+    var pf = $('impFile');
+    if (pf) pf.onclick = function () { impPickFile(); };
     var f = $('impFetch');
     if (f) f.onclick = function () { imp.url = $('impUrl').value.trim(); impFetchUrl(); };
     var u = $('impUrl');
@@ -1699,7 +1790,7 @@ var App = (function () {
       var picked = imp.list.filter(function (_, i) { return imp.picked[i]; });
       if (!picked.length) { toast('先勾选要导入的书源'); return; }
       var n = addSources(picked);
-      imp.list = []; imp.picked = {}; imp.err = ''; imp.raw = '';
+      imp.list = []; imp.picked = {}; imp.err = ''; imp.raw = ''; imp.name = '';
       stack.pop();
       render();
       toast(n ? ('已导入 ' + n + ' 个书源') : '这些书源已经导入过了');

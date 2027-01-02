@@ -64,6 +64,7 @@ var Store = (function () {
     fontSize: 18, lineHeight: 1.9, theme: 'light', padding: 22, indent: true,
     preload: 3, pageMode: 'page', darkUI: false,
     shelfSort: 'read',     // read=最近阅读 / added=加入时间 / title=书名 / manual=手动
+    shelfMedia: 'all',     // all=全部 / book=小说 / comic=漫画
     brightness: 0,         // 0=跟随系统，0.1~1=自定义
     ttsRate: 1,            // 朗读语速
     ttsPitch: 1,           // 朗读音调 0.6~1.6

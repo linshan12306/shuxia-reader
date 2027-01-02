@@ -244,12 +244,22 @@ var Source = (function () {
     if (/^\s*[\[{]/.test(res.body)) c.json = res.body;
     var t = Engine.textOf(src.ruleContent.content, doc, c);
     t = clean(t);
+
+    // 规则跑通后返回的本身就是一串图片地址（<js> 里 push 出来的列表）
+    var listed = imgListOf(t, c.baseUrl);
+    if (listed.length >= 1 && listed.length >= t.split('\n').filter(Boolean).length * 0.6) {
+      return IMG_FLAG + '\n' + listed.join('\n');
+    }
+
     // 漫画源：规则是 JS 拼图列表，书匣跑不了整段脚本（或不支持 Java 类），
     // 抓出来的是页面里的代码残渣。此时别把代码当正文显示，直接抽图走漫画模式。
     if (isComicLike(src, book, t)) {
       var imgs = extractImgs(res.body, c.baseUrl);
       if (imgs.length) return IMG_FLAG + '\n' + imgs.join('\n');
+      // 抽不到图就别硬塞代码：明确告诉他为什么看不了
+      throw new Error('这个源用脚本拼图片，书匣跑不了它的脚本');
     }
+    if (looksLikeCode(t)) throw new Error('这个源用脚本取正文，书匣不支持这种写法');
     if (t.length < 30) throw new Error('正文为空');
     return t;
   }
@@ -270,6 +280,20 @@ var Source = (function () {
     if (src && Number(src.type) === 2) return true;
     if (book && book.comic) return true;
     return looksLikeCode(t);
+  }
+
+  // 从一段文本里捡出图片地址：token 化后按扩展名/路径判定，去重保序
+  function imgListOf(t, base) {
+    var out = [], seen = {};
+    String(t || '').split(/[\s"'<>]+/).forEach(function (u) {
+      u = u.trim().replace(/[,;)]+$/, '');
+      if (!u || !/^https?:\/\//i.test(u)) return;
+      if (!/\.(jpe?g|png|webp|gif|avif|bmp)(\?|#|$)/i.test(u) && !/\/(img|image|pic|photo|chapter|comic|manga|manhua)\//i.test(u)) return;
+      if (seen[u]) return;
+      seen[u] = 1;
+      out.push(u);
+    });
+    return out;
   }
 
   // 从整页 HTML 里抽漫画图片地址（保序、去重、滤掉图标/广告小图）

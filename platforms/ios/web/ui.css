@@ -980,6 +980,7 @@ button { margin: 0; box-sizing: border-box; }
 
 /* --- 书架：更新角标 / 排序面板 / 搜索历史 --- */
 .bk .cv .corner.upd { background: #c0492b; color: #fff; }
+.bk .cv .corner.comic { background: #5b6fd6; color: #fff; }
 .srow {
   display: flex; align-items: center; gap: 10px;
   padding: 13px 12px; border-radius: 10px;
