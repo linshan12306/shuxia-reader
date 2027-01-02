@@ -1,5 +1,10 @@
 # 更新记录
 
+## 演示书源（静态托管，随下载站发布，无版本号）
+- 新增 `tools/gen_demo_site.py` + `site/demo/`：把本地演示书源静态化到 GitHub Pages，真机贴链接即可秒拉导入，验证「导入 → 搜索 → 详情 → 目录 → 正文」整条链路
+- 内容合规：书名是公开出版信息、正文是程序生成的占位段落，不抓取任何第三方站点；5 本书 × 10 章，总体积约 55 KB
+- 导入链接：`https://linshan12306.github.io/shuxia-reader/demo/sources.json`
+
 ## 网页包 3.24.3（热更，APK 仍是 v3.24）
 - 新增**本地多格式导入**：TXT 之外支持 EPUB、ZIP（包内多 txt/html/md）、HTML、Markdown、CBZ 漫画
 - TXT 编码不再一律按 GBK 兜底：UTF-8(BOM) → UTF-16LE/BE（含无 BOM 的零字节探测）→ GB18030 → BIG5，按「乱码率」择优，中文老书导入乱码的问题基本消掉
