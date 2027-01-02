@@ -97,11 +97,29 @@
 
 ## 5. 回归测试门禁（这是"完成"的定义）
 
-三层，缺一层就不算改完：
+四层，缺一层就不算改完：
 
 1. **Java 单测（能桌面跑，不需要模拟器）**：`HotUtil` 这类纯逻辑的，放 `/tmp/*/T.java` 用 `javac` 直接跑，验 verCmp/sha256/unzip 的 zip slip。
 2. **E2E（`tools/test_*.py`，playwright + Chromium）**：真实起静态服务 + 假书源，走 UI 行为。
-3. **真机手测清单**：装 APK 后过一遍——书架空态、导入源、搜索、开书、翻页（点击/音量键/滑动）、目录、听书、夜间、缓存全书、断网重开、设置里热更入口。
+3. **截图回看（改了任何"看得到"的东西必做）**：断言只验「行为对不对」，验不了「长得对不对」——360dp 溢出、层级错、配色乱、间距歪，只能出图看。改了 `assets/*.css`、布局、浮层、弹窗、新页面时，跑截图脚本，肉眼确认没溢出/没遮挡/没串位才算过。
+4. **真机手测清单**：装 APK 后过一遍——书架空态、导入源、搜索、开书、翻页（点击/音量键/滑动）、目录、听书、夜间、缓存全书、断网重开、设置里热更入口。
+
+### 5.1 截图回看怎么跑
+
+| 脚本 | 干什么 | 输出 |
+|---|---|---|
+| `python3 tools/shot.py` | 全流程：书架→发现→详情→阅读器→搜索→书源导入，从**最新 APK 解包出的 assets** 渲染 | `预览图/NN-页面-状态.png`（01 书架、02 发现…） |
+| `python3 tools/shot_narrow.py` | 360dp 窄屏专跑一遍，验证不溢出 | `预览图/narrow-*.png` |
+| `python3 tools/shot_site.py` | 给下载站出产品图（带演示源、有封面、有搜索结果） | `预览图/site-*.png` |
+| `python3 tools/shot_v3xx.py` | 某版本新增的功能图（工具栏 / 书签面板 / 书内搜索…） | `预览图/v3xx-*.png` |
+
+规矩：
+
+- 截图产物一律放 `预览图/`，命名 `<序号>-<页面>-<状态>.png`，别乱起名。
+- 改界面至少补两张：**改动的页面** + **360dp 窄屏**；新页面/新浮层要截出「展开态」和「关闭态」。
+- 给用户看界面走 `<RichMediaCard>`（绝对路径或线上 URL），不要用 Markdown 图片语法。
+- `shot.py` 解包**最新 APK**（保证和安装包一致，但会滞后于还没出 APK 的热更改动）；`shot_site.py` 直接渲染 `assets/`（最新源码）。改动只在热更包、还没出新 APK 时，先出 APK 再用 `shot.py`，或临时用 `shot_site.py` 看最新界面。
+- `shot.py` 依赖 `tools/demo_srv.py`、`tools/testenv.py` 起演示书源；如果选择器过时导致某一步点不到，**先修脚本再截**，别拿半截图交差。
 
 硬性要求：
 
@@ -112,7 +130,7 @@
 
 ```bash
 bash scripts/check.sh            # 全跑，最后打印 "N/M 通过"
-bash scripts/check.sh --fast     # 核心 5 个：阅读页/缓存/热更/音量键/空白页
+bash scripts/check.sh --fast     # 核心 7 个：阅读页/缓存/热更/音量键/空白页/漫画/本地源导入
 bash scripts/check.sh hot        # 只跑文件名含 hot 的
 ```
 
@@ -219,7 +237,9 @@ APK 版本形如 `3.25`，`versionCode` 单调 +1（现在 39 → 40）。网页
 
 ```bash
 # 改完前端
-bash scripts/check.sh --fast          # 核心回归
+bash scripts/check.sh --fast          # 核心回归（7 个）
+python3 tools/shot.py                 # 全流程截图回看（改界面必跑）
+python3 tools/shot_narrow.py          # 360dp 窄屏，验溢出
 bash scripts/release.sh hot           # 打包 + 发站 + 推送
 
 # 改完原生
